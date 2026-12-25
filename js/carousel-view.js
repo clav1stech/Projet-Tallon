@@ -10,7 +10,7 @@
  * @param {object} options
  * @param {HTMLElement} options.carousel - conteneur défilant
  * @param {HTMLElement} options.points - liste des repères, porte les variables CSS
- *   `--line-top`, `--line-height`, `--cursor-top` et l'élément `.train-cursor`
+ *   `--line-top`, `--line-height`, `--cursor-top`, `--past-ratio` et l'élément `.train-cursor`
  * @param {HTMLElement} options.recenterButton
  * @param {number} options.heroRatio - hauteur relative où se place le repère visé
  * @param {number} options.animationMs
@@ -19,6 +19,7 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
     let following = true;
     let scrollFrame = null;
     let lastPosition = null;
+    let lastGeometry = '';
 
     function cancelScroll() {
         if (scrollFrame) cancelAnimationFrame(scrollFrame);
@@ -38,12 +39,28 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
         const first = all[0];
         if (!first) return;
         const y = node => node.offsetTop + node.offsetHeight / 2;
-        points.style.setProperty('--line-top', `${y(first)}px`);
-        points.style.setProperty('--line-height', `${y(all[all.length - 1]) - y(first)}px`);
+        const lineTop = y(first);
+        const lineHeight = y(all[all.length - 1]) - lineTop;
         const from = all[position.index];
         const to = all[position.index + 1];
-        points.style.setProperty('--cursor-top', `${from ? y(from) + (to ? (y(to) - y(from)) * position.ratio : 0) : y(first)}px`);
+        const cursorTop = from ? y(from) + (to ? (y(to) - y(from)) * position.ratio : 0) : lineTop;
+        // La tête ne glisse que si elle avance sur une ligne immobile. Repère
+        // franchi, rotation ou nouveau trajet déplacent les repères d'un coup :
+        // elle doit rester sur le sien, pas traverser l'écran pour le rejoindre.
+        const geometry = `${position.index}|${lineTop}|${lineHeight}`;
+        const moved = geometry !== lastGeometry;
+        lastGeometry = geometry;
+        if (moved) points.setAttribute('data-snap', '');
+        points.style.setProperty('--line-top', `${lineTop}px`);
+        points.style.setProperty('--line-height', `${lineHeight}px`);
+        points.style.setProperty('--cursor-top', `${cursorTop}px`);
+        points.style.setProperty('--past-ratio', lineHeight > 0 ? (cursorTop - lineTop) / lineHeight : 0);
         points.querySelector('.train-cursor').hidden = !position.located;
+        if (moved) {
+            // Les valeurs doivent être appliquées avant de rétablir la transition.
+            void points.offsetWidth;
+            points.removeAttribute('data-snap');
+        }
         if (!following) return;
         const target = to || from || first;
         const top = Math.max(0, y(target) - carousel.clientHeight * heroRatio);

@@ -189,6 +189,7 @@ async function run() {
         const image=$('speed-value').querySelector('img');
         assert(image&&$('speed-unit').textContent==='ESTIMÉ'&&$('location-status').textContent.includes(tunnel.name),'Tunnel : image, mention estimée et nom de l’ouvrage');
         assert($('km-done').textContent!==entryKm&&$('train-points').style.getPropertyValue('--cursor-top')!==cursor&&STATE.session.samples.length===entryCount,'Tunnel : progression poursuivie sans mesure inventée');
+        assert(!$('gauge-value').hasAttribute('data-measured')&&!$('gauge-value').hasAttribute('data-glide'),'Tunnel : arc de vitesse retiré sans glisser vers zéro');
         win.__now+=1000;render();assert($('speed-value').querySelector('img')===image,'Tunnel : image conservée entre deux rendus');
         for(const [w,h] of sizes){await resize(w,h);assert(doc.documentElement.scrollWidth<=w+1&&visible($('speed-value')),`Tunnel sans débordement ${w}×${h}`);}
         await resize(393,852);

@@ -8,7 +8,7 @@
 import { CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
 import { progressBetweenWaypoints, resolveWaypointTarget } from './car-route.js';
 import { averageSpeedKmh, listRoutePairs, routeEndpoints } from './car-session.js';
-import { el, escapeHtml, kmText, renderHomeActionButtons, renderSpeedDisplay, setText, showInfo, tunnelImageHtml } from './app-shell.js';
+import { el, escapeHtml, kmText, renderGaugeArc, renderHomeActionButtons, renderJourneyProgress, renderSpeedDisplay, replayAnimation, setText, showInfo, tunnelImageHtml } from './app-shell.js';
 import { createCarouselView } from './carousel-view.js';
 import { createSpeedProfileView } from './speed-profile-view.js';
 import { formatPk } from './linearref.js';
@@ -140,12 +140,7 @@ export function renderCarHome({ routeKey, preview, action, sessionActive }) {
         renderedPreviewKey = previewKey;
         el('route-sectors').innerHTML = ready ? preview.sectors.map(sector =>
             `<li><i class="line-dot" aria-hidden="true"></i><span>${escapeHtml(sector.name)}</span><small>${kmText(Math.round(sector.toKm - sector.fromKm))} km</small></li>`).join('') : '';
-        if (flipped) {
-            const line = el('route-summary');
-            line.classList.remove('reversed');
-            void line.offsetWidth;
-            line.classList.add('reversed');
-        }
+        if (flipped) replayAnimation(el('route-summary'), 'reversed');
     }
 
     setText('journey-summary', ready && ends
@@ -199,6 +194,7 @@ export function renderCarNavigation(view, sessionActive) {
     document.body.classList.toggle('tracking-active', tracking);
     if (!tracking) carouselView().cancelScroll();
     if (view !== previousView) {
+        replayAnimation(el(tracking ? 'tracking-view' : 'home-view'), 'view-enter');
         (tracking ? el('tracking-view') : el('home-title')).focus({ preventScroll: true });
         previousView = view;
     }
@@ -233,10 +229,9 @@ export function inspectSpeedProfile(canvas, event) {
 }
 
 function renderGauge(data) {
-    const gaugeMax = CAR_TRACKING_CONFIG.gaugeMaxSpeedKmh;
     const key = data ? speedDisplayKey(data, { unreliableAsLost: true }) : 'lost';
     const measured = key.startsWith('speed:');
-    el('gauge-value').style.strokeDasharray = `${measured ? Math.min(1, data.speedKmh / gaugeMax) * 222 : 0} 333`;
+    renderGaugeArc(measured ? data.speedKmh / CAR_TRACKING_CONFIG.gaugeMaxSpeedKmh : null);
     if (data?.inTunnel) {
         renderSpeedDisplay(el('speed-value'), key, tunnelImageHtml());
         setText('speed-unit', 'ESTIMÉ');
@@ -258,11 +253,7 @@ function renderSector(name) {
     if (node.textContent === text) return;
     node.textContent = text;
     // Transition discrète au changement de secteur, pas à l'apparition du premier.
-    if (renderedSector && name) {
-        node.classList.remove('swap');
-        void node.offsetWidth;
-        node.classList.add('swap');
-    }
+    if (renderedSector && name) replayAnimation(node, 'swap');
     renderedSector = name || renderedSector;
 }
 
@@ -378,8 +369,7 @@ export function renderCarTracking(model, { relayout = false } = {}) {
     setText('location-status', model.status.text);
     el('location-status').dataset.signal = model.status.signal;
 
-    el('journey-progress').setAttribute('aria-valuenow', percent);
-    el('journey-progress').firstElementChild.style.width = `${ratio * 100}%`;
+    renderJourneyProgress(ratio);
     setText('progress-label', !data ? 'Position en attente'
         : `${kmText(data.doneKm)} / ${kmText(model.totalKm)} km · ${percent} %${estimated ? ' · position estimée' : ''}`);
 

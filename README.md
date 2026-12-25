@@ -175,6 +175,7 @@ js/
   app-shell.js           Coquille DOM commune : aides de rendu, bandeau, changement de mode
   session-flow.js        Règles communes du cycle de session (lancer / appliquer / reprendre)
   carousel-view.js       Carrousel commun : ligne, tête de lecture, suivi, recentrage
+  wake-lock.js           Écran maintenu allumé pendant une session
   speed-profile-view.js  Tracé et inspection du profil de vitesse, communs aux deux modes
   app.js                 Orchestration rail : écouteurs DOM, boucle de tracking,
                           bascule GPS / WiFi SNCF / bridge Scriptable / bridge iOS

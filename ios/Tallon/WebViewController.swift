@@ -11,6 +11,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate {
         configuration.setURLSchemeHandler(BundleSchemeHandler(), forURLScheme: BundleSchemeHandler.scheme)
         configuration.userContentController.addScriptMessageHandler(
             SncfBridge(), contentWorld: .page, name: SncfBridge.name)
+        configuration.userContentController.add(ScreenBridge(), name: ScreenBridge.name)
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -48,6 +49,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate {
         // Un lien externe quitterait l'app sans retour possible : Safari.
         decisionHandler(.cancel)
         UIApplication.shared.open(url)
+    }
+
+    // Une page chargée ou rechargée démarre sans session : elle redemandera
+    // elle-même le maintien de l'écran.
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     // iOS peut tuer le processus web en arrière-plan : sans rechargement, page blanche.

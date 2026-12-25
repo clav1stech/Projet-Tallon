@@ -23,6 +23,7 @@ ios/
     WebViewController.swift   WKWebView plein écran, liens externes vers Safari
     BundleSchemeHandler.swift Sert ios/www sous tallon://app/ (modules ES, fetch)
     SncfBridge.swift          URLSession vers wifi.sncf uniquement (liste blanche)
+    ScreenBridge.swift        Écran maintenu allumé pendant une session de suivi
     Info.plist                Autorisations, exception ATS, orientations
     Assets.xcassets           Icône (générée par tools/make-icons.py)
 ```

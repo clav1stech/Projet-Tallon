@@ -46,10 +46,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     background:#d5dbe6;
 }
 
-.journey-progress>div>span,.train-points:after,.train-cursor {
-    transition:width 1s linear,height 1s linear,top 1s linear;
-}
-
 /* --- Accueil : la route, sans colonne d'horaires --- */
 .road-line .service-stop,.road-sectors li {
     grid-template-columns:28px minmax(0,1fr) auto;

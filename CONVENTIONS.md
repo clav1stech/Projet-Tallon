@@ -26,7 +26,7 @@
   - Éditeurs → coquille et navigation dans `js/editor-shell.js`, styles dans `css/editor.css` (jamais de `<style>` en ligne dans une page d'éditeur), brouillon partagé de masterRoutes dans `js/master-routes-draft.js`, calcul de vitesse/plausibilité d'un trajet dans `js/route-speed.js` (pur, testé).
   - Utilitaires génériques sans dépendance métier (formatage, sélecteurs DOM courts) → `js/utils.js`.
   - Simulation/outillage de dev → fichier dédié explicitement toggé (`js/fakeGeoSim.js`, `ENABLE_FAKE_GPS`), jamais mélangé au code de prod.
-  - Code natif iOS → `ios/Tallon/*.swift`, limité au chargement des pages et au transport réseau ; toute logique (analyse, bascule de source) reste en JS testable par Vitest.
+  - Code natif iOS → `ios/Tallon/*.swift`, limité au chargement des pages, au transport réseau et au maintien de l'écran allumé ; toute logique (analyse, bascule de source) reste en JS testable par Vitest.
   - Script Python one-off (migration, extraction, export) → `python/`, avec docstring d'usage en tête de fichier.
 
 ## Imports et dépendances

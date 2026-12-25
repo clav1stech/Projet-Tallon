@@ -51,6 +51,7 @@ import {
 import { enterMode } from './app-mode.js';
 import { bindDialogCloseButtons, el, initModeSwitch, markDeviceClass } from './app-shell.js';
 import { bindCarouselInteractions } from './carousel-view.js';
+import { createScreenWakeLock } from './wake-lock.js';
 
 // Conteneur iOS relancé sur le mode train : la page est remplacée, rien ne
 // doit démarrer ici.
@@ -58,6 +59,7 @@ const leavingForOtherMode = enterMode('car');
 
 // Navigation, configuration provisoire/appliquée et session (car-session.js).
 const SESSION = createCarSessionState();
+const screenWakeLock = createScreenWakeLock();
 
 // Itinéraires construits, par clé CAR_ROUTES : aperçu de l'accueil et suivi
 // partagent la même construction. { status: 'loading'|'ok'|'error', route,
@@ -497,6 +499,7 @@ function startAcquisition() {
         return;
     }
     if (typeof window.resetFakeGpsStartTime === 'function') window.resetFakeGpsStartTime();
+    screenWakeLock.enable();
     if (CAR.watchId === null) {
         CAR.watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, {
             enableHighAccuracy: true,
@@ -510,6 +513,7 @@ function startAcquisition() {
 }
 
 function stopAcquisition() {
+    screenWakeLock.disable();
     if (CAR.watchId !== null) navigator.geolocation?.clearWatch(CAR.watchId);
     if (CAR.freshnessInterval) clearInterval(CAR.freshnessInterval);
     CAR.watchId = null;

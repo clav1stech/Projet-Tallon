@@ -4,7 +4,7 @@
 // immédiatement (zéro latence même sans réseau), puis rafraîchie en arrière-plan
 // pour la prochaine visite. Incrémenter CACHE_VERSION pour forcer une purge.
 
-const CACHE_VERSION = 'tallon-v39';
+const CACHE_VERSION = 'tallon-v40';
 
 // Coquille applicative pré-cachée à l'installation.
 const PRECACHE_URLS = [
@@ -32,6 +32,7 @@ const PRECACHE_URLS = [
     './js/app-shell.js',
     './js/session-flow.js',
     './js/carousel-view.js',
+    './js/wake-lock.js',
     './js/speed-profile-view.js',
     './js/functions.js',
     './js/geo.js',

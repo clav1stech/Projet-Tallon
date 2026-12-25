@@ -3,7 +3,7 @@ import { MAIN_ROUTES } from './routes-config.js';
 import { buildCockpitModel, buildCarouselModel, buildSpeedProfile } from './tracking-session.js';
 import { alignDelayForDisplay, formatTime } from './utils.js';
 import { formatPk } from './linearref.js';
-import { el, escapeHtml, kmText, renderHomeActionButtons, renderSpeedDisplay, setText, showInfo, tunnelImageHtml } from './app-shell.js';
+import { el, escapeHtml, kmText, renderGaugeArc, renderHomeActionButtons, renderJourneyProgress, renderSpeedDisplay, replayAnimation, setText, showInfo, tunnelImageHtml } from './app-shell.js';
 import { createCarouselView } from './carousel-view.js';
 import { createSpeedProfileView } from './speed-profile-view.js';
 import { buildPointLabels } from './point-labels.js';
@@ -138,6 +138,7 @@ export function renderNavigation() {
         profileView.reset();
         routeRevision = null;
         activeIndex = null;
+        renderedDelayMs = null;
         carouselView().reset();
         setProfileRange('trip');
     }
@@ -147,6 +148,7 @@ export function renderNavigation() {
     document.body.classList.toggle('tracking-active', tracking);
     if (!tracking) carouselView().cancelScroll();
     if (STATE.view !== previousView) {
+        replayAnimation(el(tracking ? 'tracking-view' : 'home-view'), 'view-enter');
         (tracking ? el('tracking-view') : el('home-title')).focus({ preventScroll: true });
         previousView = STATE.view;
     }
@@ -159,6 +161,7 @@ let currentRailLabel = '';
 let renderedSession = null;
 let routeRevision = null;
 let activeIndex = null;
+let renderedDelayMs = null;
 const profileView = createSpeedProfileView({
     maxKmh: MAX_TRAIN_SPEED_KMH, maxColumns: PROFILE_MAX_COLUMNS, recentWindowMs: PROFILE_RECENT_WINDOW_MS,
     accent: '#8b2a3f', darkCursor: '#f0b9c4'
@@ -307,7 +310,7 @@ export function renderTrainTracking({ relayout = false, nowTs = Date.now(), rail
     el('speed-gauge').setAttribute('aria-label', model.tunnel ? `${model.tunnel.name} : vitesse non mesurée, progression estimée`
         : speedReliable ? `${speedText} kilomètres par heure` : 'Vitesse indisponible');
     el('tracking-view').toggleAttribute('data-estimated', model.progress.estimated);
-    el('gauge-value').style.strokeDasharray = `${speedReliable ? Math.min(1, model.speedKmh / MAX_TRAIN_SPEED_KMH) * 222 : 0} 333`;
+    renderGaugeArc(speedReliable ? model.speedKmh / MAX_TRAIN_SPEED_KMH : null);
     const hasEstimate = !!STATE.trackingSnapshot;
     setText('arrival-label', model.phase === 'arrived' ? 'Arrivée observée' : hasEstimate ? 'Arrivée prévue' : 'Arrivée théorique');
     const arrivalTs = model.phase === 'arrived' ? STATE.passageTimes[STATE.currentRoute.at(-1).id] : hasEstimate ? model.arrival.estimatedTs : model.arrival.theoreticalTs;
@@ -316,7 +319,13 @@ export function renderTrainTracking({ relayout = false, nowTs = Date.now(), rail
     setText('arrival-date', new Date(arrivalTs).toDateString() !== departureDate ? new Date(arrivalTs).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '');
     const uncertain = model.phase !== 'arrived' && (!hasEstimate || model.location.signal !== 'ok');
     setText('delay-chip', uncertain ? hasEstimate ? 'Dernière estimation' : 'En attente' : model.phase === 'before-departure' ? 'Avant départ' : model.displayDelayMs ? `${model.displayDelayMs > 0 ? '+' : '−'}${Math.abs(model.displayDelayMs) / 60000} min` : 'À l’heure');
-    el('delay-chip').className = `delay-chip ${uncertain ? '' : model.displayDelayMs > 0 ? 'late' : model.displayDelayMs < 0 ? 'early' : 'ok'}`;
+    renderDelayTone(uncertain ? '' : model.displayDelayMs > 0 ? 'late' : model.displayDelayMs < 0 ? 'early' : 'ok');
+    // Une impulsion par changement de minute annoncé ; un retard inchangé
+    // retrouvé après une perte de signal n'en est pas un.
+    if (!uncertain && model.phase !== 'before-departure') {
+        if (renderedDelayMs != null && renderedDelayMs !== model.displayDelayMs) replayAnimation(el('delay-chip'), 'pulse');
+        renderedDelayMs = model.displayDelayMs;
+    }
     setText('arrival-theory', `Horaire théorique ${clock(model.arrival.theoreticalTs)}`);
     const next = model.nextStop;
     setText('next-stop-name', next?.name || 'Arrivée atteinte');
@@ -336,12 +345,16 @@ export function renderTrainTracking({ relayout = false, nowTs = Date.now(), rail
     const locationText = `${source} · ${signalText}${ageS >= 3 ? ` · il y a ${ageS} s` : ''}${model.location.accuracyM != null ? ` · ±${Math.round(model.location.accuracyM)} m` : ''}`;
     setText('location-status', locationText);
     el('location-status').dataset.signal = model.location.signal;
-    el('journey-progress').setAttribute('aria-valuenow', Math.round(model.progress.ratio * 100));
-    el('journey-progress').firstElementChild.style.width = `${model.progress.ratio * 100}%`;
+    renderJourneyProgress(model.progress.ratio);
     setText('progress-label', model.progress.doneKm == null ? 'Position en attente' : `${kmText(model.progress.doneKm)} / ${kmText(model.progress.totalKm)} km · ${Math.round(model.progress.ratio * 100)} %${model.progress.estimated ? ' · position estimée' : ''}`);
     renderCarousel(model, nowTs, relayout);
     drawSpeedProfile(el('speed-profile'), currentProfile, true);
     if (el('trip-details').open) renderTripDetails();
+}
+
+// Bascule des classes une à une : réécrire className couperait l'impulsion en cours.
+function renderDelayTone(tone) {
+    for (const name of ['late', 'early', 'ok']) el('delay-chip').classList.toggle(name, name === tone);
 }
 
 function drawSpeedProfile(canvas, profile, dark = false) {

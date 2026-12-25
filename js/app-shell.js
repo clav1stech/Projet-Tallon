@@ -27,6 +27,36 @@ export function renderSpeedDisplay(node, key, html) {
     node.innerHTML = html;
 }
 
+/** Rejoue une animation CSS portée par une classe, même si elle est déjà posée. */
+export function replayAnimation(node, className) {
+    node.classList.remove(className);
+    void node.offsetWidth;
+    node.classList.add(className);
+}
+
+// Longueur de l'arc de vitesse à pleine échelle (cercle de rayon 53 sur 240°).
+const GAUGE_ARC_LENGTH = 222;
+
+/**
+ * Arc du tachymètre. Il ne glisse qu'entre deux vitesses mesurées : perdre la
+ * mesure n'est pas ralentir, la retrouver n'est pas accélérer.
+ * @param {number|null} ratio - vitesse rapportée au haut de l'échelle, null sans mesure
+ */
+export function renderGaugeArc(ratio) {
+    const arc = el('gauge-value');
+    const measured = ratio != null;
+    arc.toggleAttribute('data-glide', measured && arc.hasAttribute('data-measured'));
+    arc.toggleAttribute('data-measured', measured);
+    arc.style.strokeDasharray = `${measured ? Math.min(1, ratio) * GAUGE_ARC_LENGTH : 0} 333`;
+}
+
+/** Barre de progression du parcours : décalée plutôt que redimensionnée, pour s'animer sans remise en page. */
+export function renderJourneyProgress(ratio) {
+    const bar = el('journey-progress');
+    bar.setAttribute('aria-valuenow', Math.round(ratio * 100));
+    bar.firstElementChild.style.transform = `translateX(${(ratio - 1) * 100}%)`;
+}
+
 // La détection ne peut pas reposer sur le seul user-agent : dans une WebView
 // hôte (Scriptable), l'UA peut ne pas contenir « iPhone », ce qui basculerait
 // la page sur la mise en page non-iPhone. navigator.platform reste fiable dans

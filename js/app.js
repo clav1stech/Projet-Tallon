@@ -14,6 +14,7 @@ import { geoErrorMessage } from './geo.js';
 import { enterMode } from './app-mode.js';
 import { bindDialogCloseButtons, initModeSwitch, markDeviceClass } from './app-shell.js';
 import { bindCarouselInteractions } from './carousel-view.js';
+import { createScreenWakeLock } from './wake-lock.js';
 import { loadDataset } from './csv.js';
 import { buildCorridor, locateOnCorridor } from './linearref.js';
 import {
@@ -27,6 +28,7 @@ import {
 // Boucle d'acquisition : créée au lancement d'une session, détruite à sa
 // clôture. Ni la navigation ni une reconfiguration n'y touchent.
 let trackingInterval = null;
+const screenWakeLock = createScreenWakeLock();
 let coreDataLoading = true;
 
 // Conteneur iOS relancé sur le mode voiture : la page est remplacée, rien ne
@@ -116,6 +118,7 @@ function enforceSimulatedSource() {
 function startTrackingLoop() {
     if (trackingInterval) return;
     trackingInterval = setInterval(processCurrentPosition, TRACKING_TICK_MS);
+    screenWakeLock.enable();
     processCurrentPosition();
 }
 
@@ -123,6 +126,7 @@ function stopTrackingLoop() {
     if (!trackingInterval) return;
     clearInterval(trackingInterval);
     trackingInterval = null;
+    screenWakeLock.disable();
     acquisitionPending = false;
     pendingRequest = null;
 }
