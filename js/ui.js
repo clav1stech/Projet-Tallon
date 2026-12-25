@@ -1,10 +1,9 @@
 import { STATE } from './state.js';
 import { MAIN_ROUTES } from './routes-config.js';
 import { buildCockpitModel, buildCarouselModel, buildSpeedProfile } from './tracking-session.js';
-import { computeSegmentRatio } from './functions.js';
 import { alignDelayForDisplay, formatTime } from './utils.js';
 import { formatPk } from './linearref.js';
-import { el, escapeHtml, kmText, renderHomeActionButtons, setText, showInfo } from './app-shell.js';
+import { el, escapeHtml, kmText, renderHomeActionButtons, renderSpeedDisplay, setText, showInfo, tunnelImageHtml } from './app-shell.js';
 import { createCarouselView } from './carousel-view.js';
 import { createSpeedProfileView } from './speed-profile-view.js';
 import { buildPointLabels } from './point-labels.js';
@@ -195,10 +194,9 @@ export const recenterCarousel = () => carouselView().recenter();
 
 function layoutCarousel(animate = false) {
     if (!currentModel) return;
-    const progress = STATE.trackingSnapshot?.progress;
     carouselView().layout({
         index: currentModel.progress.currentIdx,
-        ratio: progress ? computeSegmentRatio(progress.distanceFromSegmentStart, progress.distanceToNextPointKm) : 0,
+        ratio: currentModel.progress.segmentRatio,
         located: !!STATE.trackingSnapshot
     }, animate);
 }
@@ -303,8 +301,12 @@ export function renderTrainTracking({ relayout = false, nowTs = Date.now(), rail
     currentProfile = buildSpeedProfile(STATE);
     setText('tracking-route', MAIN_ROUTES[STATE.appliedConfig.mainRouteKey]?.label || 'Votre voyage');
     const speedReliable = model.speedReliable && model.location.signal === 'ok';
-    setText('speed-value', speedReliable ? Math.round(model.speedKmh) : '—');
-    el('speed-gauge').setAttribute('aria-label', speedReliable ? `${Math.round(model.speedKmh)} kilomètres par heure` : 'Vitesse indisponible');
+    const speedText = speedReliable ? String(Math.round(model.speedKmh)) : '—';
+    renderSpeedDisplay(el('speed-value'), model.tunnel ? 'tunnel' : speedText, model.tunnel ? tunnelImageHtml() : speedText);
+    setText('speed-unit', model.tunnel ? 'ESTIMÉ' : 'KM/H');
+    el('speed-gauge').setAttribute('aria-label', model.tunnel ? `${model.tunnel.name} : vitesse non mesurée, progression estimée`
+        : speedReliable ? `${speedText} kilomètres par heure` : 'Vitesse indisponible');
+    el('tracking-view').toggleAttribute('data-estimated', model.progress.estimated);
     el('gauge-value').style.strokeDasharray = `${speedReliable ? Math.min(1, model.speedKmh / MAX_TRAIN_SPEED_KMH) * 222 : 0} 333`;
     const hasEstimate = !!STATE.trackingSnapshot;
     setText('arrival-label', model.phase === 'arrived' ? 'Arrivée observée' : hasEstimate ? 'Arrivée prévue' : 'Arrivée théorique');
@@ -328,12 +330,15 @@ export function renderTrainTracking({ relayout = false, nowTs = Date.now(), rail
     const source = model.location.source === 'sncf' ? window.IS_SCRIPTABLE_BRIDGE ? 'Bridge SNCF' : 'WiFi SNCF'
         : STATE.appliedConfig?.locationMethod === 'sncf' ? 'GPS (repli WiFi SNCF)' : 'GPS';
     const ageS = model.location.ageMs != null ? Math.floor(model.location.ageMs / 1000) : 0;
-    const locationText = `${source} · ${signalLabels[model.location.signal]}${ageS >= 3 ? ` · il y a ${ageS} s` : ''}${model.location.accuracyM != null ? ` · ±${Math.round(model.location.accuracyM)} m` : ''}`;
+    const signalText = model.tunnel
+        ? model.tunnel.inExitGrace ? `Fin de ${model.tunnel.name} · recherche du signal` : `${model.tunnel.name} · position estimée`
+        : signalLabels[model.location.signal];
+    const locationText = `${source} · ${signalText}${ageS >= 3 ? ` · il y a ${ageS} s` : ''}${model.location.accuracyM != null ? ` · ±${Math.round(model.location.accuracyM)} m` : ''}`;
     setText('location-status', locationText);
     el('location-status').dataset.signal = model.location.signal;
     el('journey-progress').setAttribute('aria-valuenow', Math.round(model.progress.ratio * 100));
     el('journey-progress').firstElementChild.style.width = `${model.progress.ratio * 100}%`;
-    setText('progress-label', model.progress.doneKm == null ? 'Position en attente' : `${kmText(model.progress.doneKm)} / ${kmText(model.progress.totalKm)} km · ${Math.round(model.progress.ratio * 100)} %`);
+    setText('progress-label', model.progress.doneKm == null ? 'Position en attente' : `${kmText(model.progress.doneKm)} / ${kmText(model.progress.totalKm)} km · ${Math.round(model.progress.ratio * 100)} %${model.progress.estimated ? ' · position estimée' : ''}`);
     renderCarousel(model, nowTs, relayout);
     drawSpeedProfile(el('speed-profile'), currentProfile, true);
     if (el('trip-details').open) renderTripDetails();

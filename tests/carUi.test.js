@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { tunnelImageHtml } from '../js/app-shell.js';
 import {
     carPointClass,
     speedDisplayKey,
     formatRemainingDistance,
     formatStructureDistance,
-    structureProgressPercent,
-    tunnelImageHtml
+    structureProgressPercent
 } from '../js/car-ui.js';
 
 describe('formatRemainingDistance', () => {

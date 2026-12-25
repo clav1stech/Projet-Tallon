@@ -11,7 +11,6 @@
     --well:#e3e7ef;
     --rule:#d7dce6;
     --coal:#0f1a30;
-    --estimate:#efb85e;
 }
 
 /* Teintes bordeaux écrites en dur dans la feuille commune. */
@@ -176,38 +175,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     text-align:center;
     font-size:.82em;
     opacity:.8;
-}
-
-/* Tunnel : l'image remplace la vitesse, qui n'est plus mesurée. */
-.gauge b img {
-    display:block;
-    height:1em;
-    width:auto;
-}
-
-.cockpit[data-estimated] .gauge span {
-    color:var(--estimate);
-}
-
-/* Sans mesure, l'arc de vitesse disparaît entièrement (son extrémité arrondie
-   laisserait un point). */
-.cockpit[data-estimated] #gauge-value {
-    opacity:0;
-}
-
-.location-status[data-signal=tunnel]:before,.location-status[data-signal=lost]:before {
-    color:var(--estimate);
-}
-
-/* Position estimée : tête de lecture creuse, jamais l'aspect d'une mesure. */
-.cockpit[data-estimated] .train-cursor {
-    background:var(--paper);
-    border-style:dashed;
-    border-color:var(--amber);
-}
-
-.cockpit[data-estimated] #progress-label {
-    color:var(--amber);
 }
 
 /* Compteurs toujours présents en portrait : l'iPhone a la hauteur pour. */

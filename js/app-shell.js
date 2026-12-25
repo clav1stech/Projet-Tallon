@@ -10,6 +10,23 @@ export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => 
 export const setText = (id, text) => { const node = el(id); if (node && node.textContent !== String(text)) node.textContent = text; };
 export const kmText = km => Number.isFinite(km) ? km.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '—';
 
+export function tunnelImageHtml(className = '') {
+    const classes = ['tunnel-image', className].filter(Boolean).join(' ');
+    return `<img src="assets/tunnel.png" class="${classes}" alt="Tunnel">`;
+}
+
+/**
+ * N'écrit dans le DOM que si l'affichage change réellement. La boucle de
+ * fraîcheur rejoue le rendu en continu, y compris à l'arrêt du
+ * signal : réécrire l'innerHTML recréerait l'<img> du tunnel à chaque passage,
+ * ce qui la fait scintiller.
+ */
+export function renderSpeedDisplay(node, key, html) {
+    if (!node || node.dataset.speedKey === key) return;
+    node.dataset.speedKey = key;
+    node.innerHTML = html;
+}
+
 // La détection ne peut pas reposer sur le seul user-agent : dans une WebView
 // hôte (Scriptable), l'UA peut ne pas contenir « iPhone », ce qui basculerait
 // la page sur la mise en page non-iPhone. navigator.platform reste fiable dans

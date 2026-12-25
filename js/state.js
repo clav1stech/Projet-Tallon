@@ -16,6 +16,8 @@
 //
 // Seul js/train-controller.js fait transiter l'état d'une famille à l'autre.
 
+import { SPEED_RESYNC } from './train-config.js';
+
 /**
  * Session vierge. Les champs décrivent ce qui a été acquis, jamais le trajet :
  * ils survivent donc à toute reconfiguration.
@@ -34,7 +36,9 @@ export function createSessionState() {
 
         // Dernières positions pour la vitesse médiane.
         lastPositions: [],
-        // Réception du dernier fix, accepté ou non (détection de perte de signal).
+        // Positions restantes dont la vitesse est adoptée sans lissage.
+        speedResyncFixes: SPEED_RESYNC.fixes,
+        // Dernier fix accepté (détection de perte de signal).
         lastGpsUpdateMs: 0,
         // Anti-téléportation : dernière position validée, rejets consécutifs.
         lastTrustedPosition: null,   // { lat, lon, ts }

@@ -467,6 +467,7 @@ function showPosition(position) {
 
     if (!result.accepted) {
         if (result.reason === 'accuracy') console.warn(`[GPS] Fix rejeté (précision ±${Math.round(result.accuracyMeters)} m)`);
+        else if (result.reason === 'frozen') console.warn('[GPS] Position figée ignorée (tunnel probable)');
         else if (result.reason === 'teleport') console.warn('[GPS] Téléportation ignorée');
         return;
     }

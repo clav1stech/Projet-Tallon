@@ -94,6 +94,46 @@ export function evaluateTeleport(lastTrusted, lat, lon, nowTs, rejections = 0, o
 }
 
 /**
+ * Vitesse prudente (km/h) déduite du déplacement net, sur toute la fenêtre et
+ * sur sa moitié récente : ni le bruit cumulé pas à pas ni le retard du lissage
+ * au freinage ne la gonflent.
+ */
+export function netSpeedKmh(positions) {
+    if (!positions || positions.length < 2) return 0;
+    const last = positions[positions.length - 1];
+    const speedFrom = first => {
+        const hours = (last.ts - first.ts) / 3_600_000;
+        return hours > 0 ? haversineDistance(first.lat, first.lon, last.lat, last.lon) / hours : 0;
+    };
+    return Math.min(speedFrom(positions[0]), speedFrom(positions[Math.floor((positions.length - 1) / 2)]));
+}
+
+/**
+ * Distance minimale (km) qu'un train lancé à `speedKmh` parcourt en `dtMs`,
+ * freinage maximal compris.
+ */
+export function minTravelKm(speedKmh, dtMs, maxBrakingMs2) {
+    const v = speedKmh / 3.6;
+    const t = Math.min(Math.max(0, dtMs) / 1000, v / maxBrakingMs2);
+    return (v * t - maxBrakingMs2 * t * t / 2) / 1000;
+}
+
+/**
+ * Position figée : resservie à l'identique, ou presque, alors que le train n'a
+ * matériellement pas pu s'arrêter depuis la dernière mesure.
+ * @param {{lat:number, lon:number, ts:number}|null} anchor - dernière mesure précise
+ * @param {number} speedKmh - vitesse prudente à cette mesure (netSpeedKmh)
+ * @param {object} guard - FROZEN_FIX_GUARD (train-config.js)
+ */
+export function isFrozenFix(anchor, speedKmh, lat, lon, nowTs, guard) {
+    if (!anchor || !(speedKmh >= guard.minSpeedKmh)) return false;
+    const dtMs = nowTs - anchor.ts;
+    if (dtMs <= 0 || dtMs > guard.maxMs) return false;
+    return haversineDistance(anchor.lat, anchor.lon, lat, lon) <
+        minTravelKm(speedKmh, dtMs, guard.maxBrakingMs2) * guard.minRatio;
+}
+
+/**
  * Vitesse lissée : médiane des vitesses instantanées entre positions consécutives.
  * @param {Array<{lat:number, lon:number, ts:number}>} positions
  * @returns {number} vitesse en km/h (0 si indéterminable)

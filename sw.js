@@ -4,7 +4,7 @@
 // immédiatement (zéro latence même sans réseau), puis rafraîchie en arrière-plan
 // pour la prochaine visite. Incrémenter CACHE_VERSION pour forcer une purge.
 
-const CACHE_VERSION = 'tallon-v38';
+const CACHE_VERSION = 'tallon-v39';
 
 // Coquille applicative pré-cachée à l'installation.
 const PRECACHE_URLS = [
@@ -39,6 +39,8 @@ const PRECACHE_URLS = [
     './js/tracking.js',
     './js/tracking-session.js',
     './js/train-config.js',
+    './js/train-tunnels.js',
+    './js/tunnel-progress.js',
     './js/train-profile.js',
     './js/train-controller.js',
     './js/trip-config.js',

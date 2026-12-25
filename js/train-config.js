@@ -27,6 +27,32 @@ export const POSITION_WINDOW_SIZE = 10;
 
 export const MAX_TRAIN_SPEED_KMH = 350;
 
+// Position figée (tunnel) : le téléphone comme le routeur peuvent resservir la
+// dernière position connue avec une bonne précision. Depuis la dernière mesure,
+// un train lancé parcourt au moins sa distance de freinage à maxBrakingMs2 ; un
+// déplacement inférieur à la fraction minRatio de ce minimum n'est pas une
+// mesure. Sous minSpeedKmh, un arrêt réel n'en est plus distinguable. Au-delà
+// de maxMs, la position immobile est admise.
+export const FROZEN_FIX_GUARD = { minSpeedKmh: 80, maxBrakingMs2: 1.2, minRatio: 0.5, maxMs: 300_000 };
+
+// Progression estimée en tunnel, à la vitesse de la dernière mesure : après
+// afterMs sans mesure retenue, si le train a atteint l'entrée d'un tunnel du
+// trajet (à entryToleranceM près). Elle se poursuit exitGraceMs au-delà de la
+// sortie, le temps que le récepteur raccroche, puis se fige. Ce délai couvre
+// aussi les 1,5 km à l'air libre entre Limeil-Brévannes et Villecresnes.
+export const TRAIN_TUNNEL = {
+    namePattern: /tunnel|tranchée couverte/i,
+    maxLengthKm: 15,
+    afterMs: 3000,
+    entryToleranceM: 200,
+    exitGraceMs: 25_000
+};
+
+// Après un silence plus long que gapMs, au lancement ou après un ré-ancrage, la
+// vitesse mesurée est adoptée sans lissage pendant `fixes` positions : la
+// valeur précédente ne dit plus rien de la vitesse actuelle.
+export const SPEED_RESYNC = { gapMs: 5000, fixes: 5 };
+
 // Avance plausible le long du trajet entre deux positions retenues : budget de
 // distance alimenté à la vitesse mesurée majorée (ratio × v + marge), plafonnée
 // à MAX_TRAIN_SPEED_KMH, et à ce plafond quand la vitesse n'est pas fiable ou

@@ -14,6 +14,7 @@ import { buildCumulativeDistances, haversineDistance } from './geo.js';
 import { buildCorridor } from './linearref.js';
 import { waypointOverrideKey } from './car-waypoint-overrides.js';
 import { buildSegmentCandidate } from './functions.js';
+import { estimateTunnelProgress } from './tunnel-progress.js';
 
 // Vitesses indicatives par type de leg si `avgSpeedKmh` absent de la config.
 export const DEFAULT_LEG_SPEED_KMH = {
@@ -296,41 +297,10 @@ export function listDeclaredTunnels(route) {
         }));
 }
 
-/**
- * Prolonge une dernière progression GPS à vitesse constante lorsqu'elle
- * atteint un tunnel déclaré. La progression continue jusqu'à la sortie puis
- * pendant le délai de raccrochage ; au-delà, la distance retournée est figée.
- */
+/** Progression estimée dans les tunnels déclarés d'un itinéraire (tunnel-progress.js). */
 export function estimateDeclaredTunnelProgress(route, startRouteKm, speedKmh, elapsedMs, options = {}) {
-    if (!route || !Number.isFinite(startRouteKm) || !Number.isFinite(speedKmh) || speedKmh <= 0 ||
-        !Number.isFinite(elapsedMs) || elapsedMs < 0) return null;
-
-    const entryToleranceKm = Math.max(0, Number(options.entryToleranceM) || 0) / 1000;
-    const exitGraceMs = Math.max(0, Number(options.exitGraceMs) || 0);
-    const speedKmPerMs = speedKmh / 3_600_000;
-    const predictedKm = startRouteKm + speedKmPerMs * elapsedMs;
-    const tunnels = listDeclaredTunnels(route);
-
-    const tunnel = tunnels.find(item =>
-        startRouteKm <= item.endKm &&
-        predictedKm >= item.startKm - entryToleranceKm
-    );
-    if (!tunnel) return null;
-
-    const exitElapsedMs = Math.max(0, (tunnel.endKm - startRouteKm) / speedKmPerMs);
-    const graceEndElapsedMs = exitElapsedMs + exitGraceMs;
-    const simulatedElapsedMs = Math.min(elapsedMs, graceEndElapsedMs);
-    const doneKm = Math.min(route.totalKm, startRouteKm + speedKmPerMs * simulatedElapsedMs);
-    const inExitGrace = elapsedMs > exitElapsedMs && elapsedMs <= graceEndElapsedMs;
-
-    return {
-        phase: elapsedMs <= graceEndElapsedMs ? 'tunnel' : 'lost',
-        doneKm,
-        tunnel,
-        inExitGrace,
-        exitElapsedMs,
-        graceEndElapsedMs
-    };
+    if (!route) return null;
+    return estimateTunnelProgress(listDeclaredTunnels(route), route.totalKm, startRouteKm, speedKmh, elapsedMs, options);
 }
 
 /**

@@ -19,21 +19,29 @@ import { haversineDistance } from './geo.js';
 import {
     computeCurrentDelay,
     computeSegmentIndexAndDistance,
+    computeSegmentRatio,
     findNearestSegmentIndex,
     getSegmentLength,
     projectPositionOnRouteSegment
 } from './functions.js';
-import { evaluateTeleport, filterSpeedSpike, medianStepSpeed, noiseFloorKmh, shouldAcceptAccuracy } from './tracking.js';
+import {
+    MAX_ACCEPTABLE_ACCURACY_M, evaluateTeleport, filterSpeedSpike, isFrozenFix, medianStepSpeed,
+    netSpeedKmh, noiseFloorKmh, shouldAcceptAccuracy
+} from './tracking.js';
+import { estimateTunnelProgress } from './tunnel-progress.js';
 import { alignDelayForDisplay } from './utils.js';
 import {
     ARRIVAL_SNAP_KM,
+    FROZEN_FIX_GUARD,
     MAX_TRAIN_SPEED_KMH,
     POSITION_WINDOW_SIZE,
     ROUTE_JUMP_GUARD,
     SESSION_MAX_SAMPLES,
     SIGNAL_LOSS_MAX_MS,
     SIGNAL_LOSS_MIN_MS,
-    SNCF_POSITION_LAG_MS
+    SNCF_POSITION_LAG_MS,
+    SPEED_RESYNC,
+    TRAIN_TUNNEL
 } from './train-config.js';
 
 // ───────────────────────── Cycle de vie ─────────────────────────
@@ -117,13 +125,14 @@ function lastSampleSpeed(session) {
 
 /**
  * Filtre un fix (format navigator.geolocation) et l'ajoute à l'historique.
- * Chaîne : précision → anti-téléportation (avec ré-ancrage) → vitesse médiane
- * → plancher de bruit → anti-pic → clamp.
+ * Chaîne : précision → position figée → anti-téléportation (avec ré-ancrage) →
+ * vitesse médiane → plancher de bruit → anti-pic → clamp. Un fix rejeté
+ * n'entretient pas le signal : un tunnel finit en perte de signal.
  *
  * @param {object} opts
  * @param {string}   opts.locationMethod - source active ('geo' | 'sncf')
  * @param {number}   [opts.speedDivisor] - positions accélérées ×N (fakeGeoSim)
- * @returns {{accepted:false, reason:'inactive'|'invalid'|'accuracy'|'teleport', accuracyMeters?:number}
+ * @returns {{accepted:false, reason:'inactive'|'invalid'|'accuracy'|'frozen'|'teleport', accuracyMeters?:number}
  *         | {accepted:true, sample:object}}
  */
 export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
@@ -136,13 +145,21 @@ export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
     // (0, 0) : position par défaut d'un récepteur sans fix, jamais un train.
     if (lat === 0 && lon === 0) return { accepted: false, reason: 'invalid' };
 
-    session.lastGpsUpdateMs = nowTs;
     const accuracyMeters = Number(position.coords.accuracy);
 
     // Rebonds imprécis (positionnement cellulaire post-tunnel) rejetés, sauf
     // en mode dégradé (disette de fix prolongée).
     if (!shouldAcceptAccuracy(accuracyMeters, session.lastAcceptedFixMs || 0, nowTs)) {
         return { accepted: false, reason: 'accuracy', accuracyMeters };
+    }
+
+    // Vitesse de référence seulement une fois établie, et jamais la vitesse
+    // lissée : en retard au freinage, elle ferait passer un train arrêté en
+    // gare pour une position figée.
+    const prevSpeed = lastSampleSpeed(session);
+    const anchor = session.lastPositions[session.lastPositions.length - 1] ?? null;
+    if (session.speedResyncFixes === 0 && isFrozenFix(anchor, netSpeedKmh(session.lastPositions), lat, lon, nowTs, FROZEN_FIX_GUARD)) {
+        return { accepted: false, reason: 'frozen' };
     }
 
     // Positions physiquement impossibles ignorées ; si elles persistent (app
@@ -154,12 +171,25 @@ export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
         return { accepted: false, reason: 'teleport' };
     }
     session.gpsRecoveryMode = false;
-    if (verdict.reseeded) session.lastPositions = [];
     session.lastTrustedPosition = { lat, lon, ts: nowTs };
     session.lastAcceptedFixMs = nowTs;
+    session.lastGpsUpdateMs = nowTs;
 
-    session.lastPositions.push({ lat, lon, ts: nowTs });
-    if (session.lastPositions.length > POSITION_WINDOW_SIZE) session.lastPositions.shift();
+    // Un fix imprécis (mode dégradé) situe le train mais ne mesure pas sa vitesse.
+    const measuresSpeed = !(accuracyMeters > MAX_ACCEPTABLE_ACCURACY_M);
+    if (verdict.reseeded) {
+        session.lastPositions = [];
+        session.speedResyncFixes = SPEED_RESYNC.fixes;
+    } else if (measuresSpeed && anchor && nowTs - anchor.ts > SPEED_RESYNC.gapMs) {
+        // La dernière position d'avant le silence est conservée : la première
+        // vitesse de reprise est la moyenne sur la zone sans signal.
+        session.lastPositions = [anchor];
+        session.speedResyncFixes = SPEED_RESYNC.fixes;
+    }
+    if (measuresSpeed) {
+        session.lastPositions.push({ lat, lon, ts: nowTs });
+        if (session.lastPositions.length > POSITION_WINDOW_SIZE) session.lastPositions.shift();
+    }
 
     // Vitesse fournie par le train (WiFi SNCF) : une valeur absente n'est pas
     // une vitesse nulle.
@@ -168,8 +198,11 @@ export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
     const hasDirectSpeed = opts.locationMethod === 'sncf' && rawSpeed != null && rawSpeed !== '' &&
         Number.isFinite(reportedSpeed) && reportedSpeed >= 0;
 
-    let speed = hasDirectSpeed ? reportedSpeed : 0;
-    if (!hasDirectSpeed && session.lastPositions.length >= 2) {
+    const hasStepSpeed = !hasDirectSpeed && measuresSpeed && session.lastPositions.length >= 2;
+
+    // Sans mesure, la dernière vitesse connue est reportée, non fiable.
+    let speed = hasDirectSpeed ? reportedSpeed : (prevSpeed ?? 0);
+    if (hasStepSpeed) {
         speed = medianStepSpeed(session.lastPositions);
         // À l'arrêt en gare, le jitter GPS produit une vitesse fantôme
         // (±30 m sur 10 s ≈ 11 km/h) : sous le plancher, vitesse nulle.
@@ -179,10 +212,13 @@ export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
     }
 
     const divisor = Number(opts.speedDivisor) || 1;
-    if (divisor !== 1) speed = speed / divisor;
+    if (divisor !== 1 && (hasDirectSpeed || hasStepSpeed)) speed = speed / divisor;
 
-    const prevSpeed = lastSampleSpeed(session);
-    speed = filterSpeedSpike(prevSpeed == null ? speed : prevSpeed, speed);
+    if (session.speedResyncFixes > 0) {
+        if (hasDirectSpeed || hasStepSpeed) session.speedResyncFixes -= 1;
+    } else {
+        speed = filterSpeedSpike(prevSpeed ?? speed, speed);
+    }
     speed = Math.max(0, Math.min(MAX_TRAIN_SPEED_KMH, speed));
 
     const sample = {
@@ -192,7 +228,7 @@ export function acceptFix(state, position, nowTs = Date.now(), opts = {}) {
         lat,
         lon,
         accuracyM: Number.isFinite(accuracyMeters) && accuracyMeters > 0 ? accuracyMeters : null,
-        speedReliable: hasDirectSpeed || (opts.locationMethod === 'geo' && session.lastPositions.length >= 2),
+        speedReliable: hasDirectSpeed || (opts.locationMethod === 'geo' && hasStepSpeed),
         reseeded: verdict.reseeded,
         // Avance le long du trajet compensant le retard de la position WiFi
         // SNCF ; portée par l'échantillon pour un rejeu à l'identique.
@@ -471,6 +507,43 @@ export function buildSpeedProfile(state) {
 }
 
 /**
+ * Progression estimée depuis la dernière mesure, dans un tunnel du trajet.
+ * Pure vue de l'état à `nowTs` : rien n'est historisé, aucun point n'est
+ * constaté franchi et le retard reste celui de la dernière mesure.
+ * @returns {object|null} null si la position mesurée reste la référence
+ */
+export function estimateTunnelPosition(state, nowTs = Date.now()) {
+    const plan = state.tripPlan;
+    const snapshot = state.trackingSnapshot;
+    if (!plan?.tunnels?.length || !snapshot) return null;
+
+    // Un fix cellulaire accepté en mode dégradé situe trop mal le train pour
+    // servir de départ à l'estimation.
+    const samples = state.session.samples;
+    let from = null;
+    for (let i = samples.length - 1; i >= 0 && !from; i--) {
+        if (samples[i].routeKm != null && !(samples[i].accuracyM > MAX_ACCEPTABLE_ACCURACY_M)) from = samples[i];
+    }
+    if (!from || nowTs - from.ts < TRAIN_TUNNEL.afterMs) return null;
+
+    const estimate = estimateTunnelProgress(plan.tunnels, plan.totalKm, from.routeKm, from.v, nowTs - from.ts, TRAIN_TUNNEL);
+    if (!estimate || (estimate.phase === 'lost' && snapshot.ts > from.ts)) return null;
+
+    let idx = 0;
+    while (idx < plan.route.length - 2 && plan.cumKm[idx + 1] <= estimate.doneKm) idx++;
+    return {
+        phase: estimate.phase,
+        tunnelName: estimate.tunnel.name,
+        inExitGrace: estimate.inExitGrace,
+        routeKm: estimate.doneKm,
+        // Un repère déjà franchi ne redevient jamais le prochain.
+        currentIdx: Math.max(idx, snapshot.displayIdx),
+        distanceFromSegmentStart: estimate.doneKm - plan.cumKm[idx],
+        distanceToNextPointKm: Math.max(0, plan.cumKm[idx + 1] - estimate.doneKm)
+    };
+}
+
+/**
  * Modèle du cockpit : tout ce que la vue de suivi affiche hors carousel,
  * calculé depuis l'état — aucun horaire n'est à recalculer côté rendu.
  * @returns {object|null} null hors session
@@ -492,8 +565,11 @@ export function buildCockpitModel(state, nowTs = Date.now()) {
     // seuils d'affichage, les heures restent théoriques.
     const displayDelayMs = beforeDeparture ? 0 : alignDelayForDisplay(delayMs);
 
-    const currentIdx = snapshot ? snapshot.displayIdx : 0;
-    const routeKm = snapshot ? snapshot.routeKm : null;
+    const estimate = arrived ? null : estimateTunnelPosition(state, nowTs);
+    if (estimate?.phase === 'tunnel') location.signal = 'tunnel';
+    const currentIdx = estimate ? estimate.currentIdx : snapshot ? snapshot.displayIdx : 0;
+    const routeKm = estimate ? estimate.routeKm : snapshot ? snapshot.routeKm : null;
+    const segment = estimate ?? snapshot?.progress;
 
     let nextStop = null;
     for (let i = currentIdx + 1; i <= lastIdx && !nextStop; i++) {
@@ -525,7 +601,7 @@ export function buildCockpitModel(state, nowTs = Date.now()) {
     return {
         phase: arrived ? 'arrived' : (beforeDeparture ? 'before-departure' : 'running'),
         speedKmh: snapshot ? snapshot.speedKmh : null,
-        speedReliable: !!snapshot && snapshot.speedReliable && location.signal !== 'lost',
+        speedReliable: !!snapshot && snapshot.speedReliable && location.signal !== 'lost' && location.signal !== 'tunnel',
         delayMs,
         displayDelayMs,
         departure: { theoreticalTs: plan.departureTimestamp },
@@ -535,8 +611,11 @@ export function buildCockpitModel(state, nowTs = Date.now()) {
             doneKm: routeKm,
             leftKm: routeKm == null ? null : Math.max(0, plan.totalKm - routeKm),
             totalKm: plan.totalKm,
+            segmentRatio: segment ? computeSegmentRatio(segment.distanceFromSegmentStart, segment.distanceToNextPointKm) : 0,
+            estimated: !!estimate,
             ratio: routeKm == null || plan.totalKm <= 0 ? 0 : Math.max(0, Math.min(1, routeKm / plan.totalKm))
         },
+        tunnel: estimate?.phase === 'tunnel' ? { name: estimate.tunnelName, inExitGrace: estimate.inExitGrace } : null,
         nextStop,
         stats: { maxKmh, avgKmh: hours > 0 ? (last.routeKm - first.routeKm) / hours : 0 },
         location
@@ -551,7 +630,7 @@ export function buildCockpitModel(state, nowTs = Date.now()) {
 export function buildCarouselModel(state, cockpit = buildCockpitModel(state), nowTs = Date.now()) {
     if (!cockpit || !state.tripPlan) return [];
     const { route, offsetsSeconds, cumKm, departureTimestamp } = state.tripPlan;
-    const canForecast = !!state.trackingSnapshot && cockpit.location.signal === 'ok' && cockpit.phase !== 'before-departure';
+    const canForecast = !!state.trackingSnapshot && ['ok', 'tunnel'].includes(cockpit.location.signal) && cockpit.phase !== 'before-departure';
     return route.map((point, index) => {
         const theoreticalTs = departureTimestamp + offsetsSeconds[index] * 1000;
         const observedTs = state.passageTimes[point.id] ?? null;

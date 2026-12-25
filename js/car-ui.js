@@ -8,7 +8,7 @@
 import { CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
 import { progressBetweenWaypoints, resolveWaypointTarget } from './car-route.js';
 import { averageSpeedKmh, listRoutePairs, routeEndpoints } from './car-session.js';
-import { el, escapeHtml, kmText, renderHomeActionButtons, setText, showInfo } from './app-shell.js';
+import { el, escapeHtml, kmText, renderHomeActionButtons, renderSpeedDisplay, setText, showInfo, tunnelImageHtml } from './app-shell.js';
 import { createCarouselView } from './carousel-view.js';
 import { createSpeedProfileView } from './speed-profile-view.js';
 import { formatPk } from './linearref.js';
@@ -39,11 +39,6 @@ export function waypointIconHtml(type) {
     return cls ? `<i class="${cls} wp-icon" aria-hidden="true"></i>` : '';
 }
 
-export function tunnelImageHtml(className = '') {
-    const classes = ['tunnel-image', className].filter(Boolean).join(' ');
-    return `<img src="assets/tunnel.png" class="${classes}" alt="Tunnel">`;
-}
-
 /**
  * Clé d'état de l'afficheur de vitesse : deux rendus successifs partageant la
  * même clé sont identiques au pixel près.
@@ -55,18 +50,6 @@ export function speedDisplayKey(data, { unreliableAsLost = false } = {}) {
     if (data.inTunnel) return `tunnel:${data.tunnelName || ''}`;
     if (data.gpsLost || (unreliableAsLost && !data.speedReliable)) return 'lost';
     return `speed:${Math.round(data.speedKmh)}:${data.speedReliable ? 'ok' : '?'}`;
-}
-
-/**
- * N'écrit dans le DOM que si l'affichage change réellement. La boucle de
- * fraîcheur rejoue le rendu deux fois par seconde, y compris à l'arrêt du
- * signal : réécrire l'innerHTML recréerait l'<img> du tunnel à chaque passage,
- * ce qui la fait scintiller.
- */
-function renderSpeedDisplay(node, key, html) {
-    if (!node || node.dataset.speedKey === key) return;
-    node.dataset.speedKey = key;
-    node.innerHTML = html;
 }
 
 // Affichage en kilomètres entiers : la décimale n'apporte rien sur une

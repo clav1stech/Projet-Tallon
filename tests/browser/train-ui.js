@@ -15,11 +15,15 @@ const nativeFetch=window.fetch.bind(window);
 window.fetch=(input,options)=>{
  if(!String(input).startsWith('https://wifi.sncf/'))return nativeFetch(input,options);
  window.__wifiCalls++;if(window.__wifiMode==='fail')return Promise.reject(new Error('Test hors réseau'));
- const fix=window.__modules.STATE.trackingSnapshot;
+ const fix=window.__ahead();
  return Promise.resolve({ok:true,status:200,text:async()=>JSON.stringify({success:true,latitude:fix.lat,longitude:fix.lon,speed:80})});
 };
 navigator.geolocation.getCurrentPosition=(success,error)=>{window.__requests++;window.__pending={success,error}};
 window.setInterval=callback=>{window.__starts++;window.__tick=callback;return window.__starts};window.clearInterval=()=>window.__stops++;
+// Position du train simulé, qui roule à la vitesse annoncée (80 m/s) : servie
+// immobile, elle serait rejetée comme figée.
+window.__at=km=>{const plan=window.__modules.STATE.tripPlan;let i=0;while(i<plan.route.length-2&&plan.cumKm[i+1]<=km)i++;const a=plan.route[i],b=plan.route[i+1],t=(km-plan.cumKm[i])/(plan.cumKm[i+1]-plan.cumKm[i]);return{lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};};
+window.__ahead=()=>{const last=window.__modules.STATE.trackingSnapshot;return window.__at(last.routeKm+.08*(window.__now-last.ts)/1000);};
 window.addEventListener('error',event=>parent.postMessage({testError:event.message},location.origin));
 </script><script type="module">
 import {STATE} from '${base}js/state.js';import * as ui from '${base}js/ui.js';import * as session from '${base}js/tracking-session.js';import * as fixtures from '${base}tests/fixtures.js';import * as config from '${base}js/train-config.js';window.__modules={STATE,ui,session,fixtures,config};
@@ -102,7 +106,7 @@ async function run() {
         assert($('mode-switch-dialog').open&&STATE.session===sessionRef&&win.__stops===0,'Changement de mode en session : confirmation, suivi maintenu');
         $('mode-switch-dialog').querySelector('[data-close-dialog]').click();
         const nextPending=win.__pending;const sampleCount=raw.length;
-        nextPending.success({coords:{latitude:STATE.trackingSnapshot.lat,longitude:STATE.trackingSnapshot.lon,accuracy:10},timestamp:win.__now});
+        nextPending.success({coords:{latitude:win.__ahead().lat,longitude:win.__ahead().lon,accuracy:10},timestamp:win.__now});
         assert(raw.length===sampleCount+1,'Acquisition conservée pendant les réglages');
         $('start-btn').click();
         assert(STATE.session.samples===raw&&JSON.stringify(STATE.passageTimes)===passages,'Reprise : acquisitions et observations conservées');
@@ -136,7 +140,7 @@ async function run() {
         assert(STATE.locationMethod==='sncf'&&win.__wifiCalls===3&&raw.length===samples+1&&$('info').textContent.includes('rétabli'),'Retour automatique au WiFi SNCF');
         const nativeCalls=[];let nativeReply=null;
         Object.defineProperty(win,'webkit',{configurable:true,value:{messageHandlers:{tallonNative:{postMessage:async message=>{nativeCalls.push(message);return nativeReply(message);}}}}});
-        const routerFix=ts=>({ok:true,status:200,body:JSON.stringify({success:true,latitude:STATE.trackingSnapshot.lat,longitude:STATE.trackingSnapshot.lon,speed:80,timestamp:ts})});
+        const routerFix=ts=>({ok:true,status:200,body:JSON.stringify({success:true,latitude:win.__ahead().lat,longitude:win.__ahead().lon,speed:80,timestamp:ts})});
         nativeReply=()=>routerFix(1000);samples=raw.length;win.__now+=1000;win.__tick();await pause();
         assert(nativeCalls.length===1&&nativeCalls[0].op==='sncf'&&nativeCalls[0].timeoutMs===config.SNCF_TIMEOUT_MS&&win.__wifiCalls===3&&raw.length===samples+1,'Bridge natif : requête hors fetch, position ingérée');
         win.__now+=1000;win.__tick();await pause();
@@ -157,7 +161,7 @@ async function run() {
         assert(STATE.locationMethod==='sncf'&&nativeCalls.at(-2).url.startsWith('https:')&&nativeCalls.at(-1).url.startsWith('http:'),'Bridge natif : repli HTTP après échec HTTPS');
         delete win.webkit;
         const bridgeSamples=raw.length;
-        win.dispatchEvent(new win.MessageEvent('message',{data:{type:'SNCF_GPS_BRIDGE',coords:{latitude:STATE.trackingSnapshot.lat,longitude:STATE.trackingSnapshot.lon,accuracy:15,speed:288},timestamp:win.__now}}));
+        win.dispatchEvent(new win.MessageEvent('message',{data:{type:'SNCF_GPS_BRIDGE',coords:{latitude:win.__ahead().lat,longitude:win.__ahead().lon,accuracy:15,speed:288},timestamp:win.__now}}));
         assert(STATE.locationMethod==='sncf'&&win.IS_SCRIPTABLE_BRIDGE&&raw.length===bridgeSamples+1,'Bridge Scriptable : acquisition et source adoptées');
         const calls=win.__wifiCalls;win.__tick();await pause();
         assert(win.__wifiCalls===calls&&win.__starts===1,'Bridge : aucun polling réseau ni double intervalle');
@@ -171,6 +175,22 @@ async function run() {
         const newCount=STATE.session.samples.length;
         pending.success({coords:{latitude:STATE.currentRoute[0].lat,longitude:STATE.currentRoute[0].lon,accuracy:10},timestamp:win.__now});
         assert(STATE.session.samples.length===newCount,'Réponse GPS tardive ignorée après une nouvelle session');
+        // Tunnel déclaré : la progression continue, signalée comme estimée.
+        const tunnel=STATE.tripPlan.tunnels.find(item=>item.startKm>STATE.trackingSnapshot.routeKm);
+        let tunnelTs=win.__now+7200000;
+        for(let km=tunnel.startKm-3;km<tunnel.startKm+.05;km+=.07,tunnelTs+=1000){
+            const at=win.__at(km);
+            session.ingestFix(STATE,{coords:{latitude:at.lat,longitude:at.lon,accuracy:10}},tunnelTs,{locationMethod:'geo'});
+        }
+        win.__now=tunnelTs;render();
+        const entryKm=$('km-done').textContent,entryCount=STATE.session.samples.length,cursor=$('train-points').style.getPropertyValue('--cursor-top');
+        assert(!$('tracking-view').hasAttribute('data-estimated')&&!$('speed-value').querySelector('img'),'Entrée de tunnel : vitesse encore mesurée');
+        win.__now=tunnelTs+12000;render();
+        const image=$('speed-value').querySelector('img');
+        assert(image&&$('speed-unit').textContent==='ESTIMÉ'&&$('location-status').textContent.includes(tunnel.name),'Tunnel : image, mention estimée et nom de l’ouvrage');
+        assert($('km-done').textContent!==entryKm&&$('train-points').style.getPropertyValue('--cursor-top')!==cursor&&STATE.session.samples.length===entryCount,'Tunnel : progression poursuivie sans mesure inventée');
+        win.__now+=1000;render();assert($('speed-value').querySelector('img')===image,'Tunnel : image conservée entre deux rendus');
+        for(const [w,h] of sizes){await resize(w,h);assert(doc.documentElement.scrollWidth<=w+1&&visible($('speed-value')),`Tunnel sans débordement ${w}×${h}`);}
         await resize(393,852);
         document.getElementById('size').value='393,852';
         status.textContent=`${logs.length} vérifications réussies · prêt pour la revue visuelle`;

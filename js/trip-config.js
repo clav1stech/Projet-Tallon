@@ -7,6 +7,7 @@
 import { MAIN_ROUTES } from './routes-config.js';
 import { buildEffectiveRoute } from './functions.js';
 import { buildCumulativeDistances } from './geo.js';
+import { listTrainTunnels } from './train-tunnels.js';
 import { formatTime } from './utils.js';
 import { DELTA_MAX_MINUTES, DELTA_MIN_MINUTES, DEPARTURE_DAY_ROLLOVER_MS } from './train-config.js';
 
@@ -121,7 +122,7 @@ export function buildTripPlan(config, data, referenceTs = Date.now()) {
     const cfg = createTripConfig(config);
     const empty = {
         config: cfg, patternId: '', route: [], direction: 'SUD',
-        offsetsSeconds: [], cumKm: [], totalSeconds: 0, totalKm: 0, departureTimestamp: null
+        offsetsSeconds: [], cumKm: [], tunnels: [], totalSeconds: 0, totalKm: 0, departureTimestamp: null
     };
     if (!cfg.mainRouteKey) return { status: 'no-route', ...empty };
 
@@ -155,6 +156,7 @@ export function buildTripPlan(config, data, referenceTs = Date.now()) {
         direction: built.direction || 'SUD',
         offsetsSeconds,
         cumKm,
+        tunnels: listTrainTunnels(route, cumKm),
         totalSeconds: offsetsSeconds[offsetsSeconds.length - 1],
         totalKm: cumKm[cumKm.length - 1],
         departureTimestamp

@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.2.2 - 2026-12-25
+
+### Suivi train : traversée des tunnels
+
+- Une position figée (dernière position connue resservie en tunnel par le
+  téléphone ou le routeur) n'est plus prise pour un arrêt : tant que le train
+  n'a matériellement pas pu s'arrêter, elle est rejetée (`FROZEN_FIX_GUARD`).
+  La dernière vitesse reste affichée, puis le signal est déclaré perdu au bout
+  de 15 s.
+- Au retour du signal, au lancement et après un ré-ancrage, la vitesse mesurée
+  est adoptée immédiatement (`SPEED_RESYNC`) au lieu de remonter de 2 km/h par
+  seconde.
+- Un fix rejeté n'entretient plus l'état « signal actif », et un fix cellulaire
+  imprécis ne sert plus à calculer la vitesse.
+- Dans les tunnels du trajet (Limeil-Brévannes, Villecresnes, Mercières,
+  Meyssiez, Tartaiguille, Pennes-Mirabeau), la progression continue à la vitesse
+  d'entrée, signalée comme estimée, jusqu'à 25 s après la sortie. Aucun passage
+  n'est constaté et le retard reste celui de la dernière mesure.
+
 ## v3.2.1 - 2026-11-23
 
 ### Suivi : retard de la position WiFi SNCF
