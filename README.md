@@ -236,7 +236,7 @@ règles de contribution détaillées (où mettre quoi, non-régression, git).
 1. `app.js` charge `data/masterRoutes.normalized.json` et
    `data/servicePatterns.json` au démarrage.
 2. La sélection utilisateur (trajet + arrêts) construit un pattern à la volée
-   (`buildPatternFromSelection`), transformé en route effective par
+   (`buildPatternFromConfig`), transformé en route effective par
    `buildEffectiveRoute` (durées par segment, pénalités d'arrêt, application
    du ΔT global).
 3. Chaque position GPS/WiFi reçue passe par `computeSegmentIndexAndDistance`

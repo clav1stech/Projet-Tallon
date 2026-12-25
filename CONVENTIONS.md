@@ -44,7 +44,7 @@
 1. Capturer un état de référence avant modification (harnais dédié).
 2. Modifier.
 3. Vérifier 100% identique après, sauf changement de comportement voulu et justifié dans le message de commit/PR.
-4. Pour le moteur de tracking (`js/functions.js`), utiliser `js/fakeGeoSim.js` pour rejouer un trajet simulé avant/après modification en l'absence de suite de tests automatisée sur `main`.
+4. Pour le moteur de tracking (`js/functions.js`), utiliser `js/fakeGeoSim.js` pour rejouer un trajet simulé avant/après modification en complément de la suite Vitest (`agent.md` § Suite de tests).
 
 ## Git
 - Ne jamais committer sans demande explicite de l'utilisateur.

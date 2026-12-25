@@ -59,5 +59,5 @@ semver du projet :
 - `python3 python/migrate_v2_to_v3.py [--dry-run]` — migration ponctuelle du
   schéma `masterRoutes` v2 → v3 (déjà appliquée sur `main`, gardée pour
   référence/rollback).
-- `python3 python/extract_pk.py` — extraction interactive de points
-  kilométriques SNCF depuis un CSV brut (dépendances `pandas`/`tqdm`).
+- `python3 python/extract_pk.py` — extraction non interactive de points
+  kilométriques SNCF depuis un CSV brut (stdlib uniquement).

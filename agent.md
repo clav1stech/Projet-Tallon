@@ -16,7 +16,7 @@
 ## Configuration
 - Tout réglage (seuil, variable, constante, clé de config) se déclare dans un fichier de configuration central, jamais en dur dans la logique métier.
 - Les réglages du mode train hors moteur géographique (cadence d'acquisition, perte de signal, plafond d'historique, bornes ΔT, rattachement du jour de départ) vivent dans `js/train-config.js` : y ajouter tout nouveau réglage de ce périmètre.
-- État actuel du projet : les constantes de tolérance de tracking (`MIN_ROUTE_TOLERANCE_KM`, `POINT_MATCH_TOLERANCE_KM`, `CURVE_ALLOWANCE_RATIO` dans `js/functions.js`), la pénalité d'arrêt (`STOP_PENALTY`), le seuil anti-téléportation (`TELEPORT_THRESHOLD_KMH` dans `js/app.js`) sont encore en dur au fil du code. Ne pas les dupliquer ailleurs ; à l'occasion d'un futur refactor, les regrouper dans un module de config dédié plutôt que d'en ajouter de nouvelles en dur.
+- État actuel du projet : les constantes de tolérance de tracking (`MIN_ROUTE_TOLERANCE_KM`, `POINT_MATCH_TOLERANCE_KM`, `CURVE_ALLOWANCE_RATIO` dans `js/functions.js`), la pénalité d'arrêt (`STOP_PENALTY`), le seuil anti-téléportation (`TELEPORT_THRESHOLD_KMH` dans `js/tracking.js`) sont encore en dur au fil du code. Ne pas les dupliquer ailleurs ; à l'occasion d'un futur refactor, les regrouper dans un module de config dédié plutôt que d'en ajouter de nouvelles en dur.
 
 ## Secrets et sécurité
 - Une clé/secret ne vit jamais en dur dans le code, les commits ou les logs, même partiellement.
@@ -30,7 +30,7 @@
 - Fichiers générés, environnements virtuels, caches, exports, données lourdes (`data/raw/`), `node_modules/` : toujours gitignorés, jamais versionnés.
 - Nom de branche explicite, en français et en kebab-case, préfixé par la nature du travail (`fix/`, `feat/`, `refactor/`, `docs/`) : jamais de nom généré automatiquement (ex: `claude/<adjectif>-<nom>-<hash>`), à renommer dès la création.
 - Travail en branche vs main : main pour un changement ponctuel à risque quasi nul et immédiatement déployable ; une branche dédiée pour un chantier structurant multi-commits.
-- Une branche de test/expérimentation (feature non stabilisée, en cours de validation) ne s'intègre au versionnage semver de `main` qu'après validation explicite de l'utilisateur — jamais par anticipation, même si le contenu semble prêt. Voir la mémoire du projet pour l'état courant des branches en cours et lesquelles sont concernées.
+- Une branche de test/expérimentation (feature non stabilisée, en cours de validation) ne s'intègre au versionnage semver de `main` qu'après validation explicite de l'utilisateur — jamais par anticipation, même si le contenu semble prêt.
 
 ### Commandes Git autonomes
 
@@ -54,7 +54,7 @@ Dans les trois cas, utiliser uniquement les fichiers liés au travail en cours, 
 
 ## Changelog
 - Chaque commit qui bump la version doit mettre à jour CHANGELOG.md dans le même commit (entrée X.Y.Z - date, résumé en tête de fichier).
-- Pas de saisie manuelle séparée : un script dédié régénère/complète le fichier de façon idempotente (n'ajoute que les versions absentes, ne touche pas aux entrées existantes) — à écrire si le rythme de versionnage s'intensifie ; pour l'instant les entrées sont rédigées à la main, en respectant le même format.
+- Les entrées sont rédigées à la main, dans le même format que les précédentes.
 
 ## Non-régression obligatoire pour tout refactor
 1. Capturer un état de référence AVANT toute modification (calculs, rendu, sorties) via un harnais dédié, en lecture seule sur les données.
@@ -73,7 +73,7 @@ Dans les trois cas, utiliser uniquement les fichiers liés au travail en cours, 
 ## Architecture et dépendances
 - Imports/couches à sens unique, jamais de dépendance circulaire entre modules de même niveau.
 - Aucune nouvelle dépendance externe sans justification forte.
-- Un fichier CODEMAP (carte du code) et un fichier CONVENTIONS (style, où mettre quoi) sont tenus à jour et lus avant toute intervention, plutôt que de parcourir tout le code. Voir `CONVENTIONS.md` pour le détail "où mettre quoi" de ce projet ; pas de CODEMAP séparé pour l'instant, la section "Architecture" de `README.md` en tient lieu.
+- Avant toute intervention, lire `CONVENTIONS.md` (style, où mettre quoi) et la section "Architecture" de `README.md` (carte du code), plutôt que de parcourir tout le code ; les tenir à jour.
 - Sens de dépendance du front : `state.js` (données) ← `functions.js`/`geo.js` (calcul pur, ne touchent jamais au DOM) ← `ui.js` (rendu DOM) ← `app.js` (orchestration/événements). `routes-config.js` est transverse (consommé par `ui.js` ET `master-editor.js`).
 
 ## Export / partage de contexte vers l'IA
@@ -114,7 +114,7 @@ Dans les trois cas, utiliser uniquement les fichiers liés au travail en cours, 
 
 **Données** :
 - `data/masterRoutes.normalized.json` (schéma v3) : dictionnaire global de points (`points`) + tableau de trajets (`trajets`), chaque trajet référence des points par id avec durée jusqu'au suivant et une `voie` (1 = Paris→Province, 2 = Province→Paris) qui détermine les coordonnées à utiliser aux bifurcations.
-- `data/servicePatterns.json` : patterns de desserte nommés (quels arrêts intermédiaires pour quel trajet) — distincts des trajets sélectionnables par l'utilisateur dans l'UI (`MAIN_ROUTES`), qui construisent leur propre pattern à la volée (`buildPatternFromSelection` dans `app.js`).
+- `data/servicePatterns.json` : patterns de desserte nommés (quels arrêts intermédiaires pour quel trajet) — distincts des trajets sélectionnables par l'utilisateur dans l'UI (`MAIN_ROUTES`), qui construisent leur propre pattern à la volée (`buildPatternFromConfig` dans `js/trip-config.js`).
 - `data/datasets/*.json` : descripteurs de CSV (délimiteur, mapping de colonnes, format PK, filtres) consommés par le parseur générique `js/csv.js` et les corridors `js/linearref.js`. Brancher/changer un fichier source = éditer le descripteur, jamais le code.
 - `python/migrate_v2_to_v3.py` : migration ponctuelle du schéma (déjà appliquée, gardé pour référence/rollback).
 - `python/extract_pk.py` : extraction de points kilométriques SNCF depuis un CSV brut → `data/csv/rail_pk.csv`, stdlib pur (streaming, non interactif).
