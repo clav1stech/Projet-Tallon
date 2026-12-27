@@ -69,12 +69,7 @@
                 <button type="button" id="settings-btn" class="settings-button" aria-label="Réglages"><span aria-hidden="true">⚙</span><span class="settings-label">Réglages</span></button>
             </div>
             <aside class="trip-context" aria-label="Contexte du trajet">
-                <section class="profile-panel">
-                    <div class="profile-heading"><h2 class="caption">Profil de vitesse</h2><div class="range-toggle" role="group" aria-label="Étendue du profil"><button type="button" data-profile-range="trip" aria-pressed="true">Trajet</button><button type="button" data-profile-range="recent" aria-pressed="false">15 min</button></div><button type="button" id="details-btn" class="details-button" aria-haspopup="dialog">Détails ↗</button></div>
-                    <canvas id="speed-profile" tabindex="0" aria-describedby="profile-readout" role="img" aria-label="Profil de vitesse sur l’ensemble du trajet"></canvas>
-                    <p id="profile-readout" class="profile-readout" aria-live="polite" hidden></p>
-                </section>
-                <section class="trip-stats" aria-label="Progression et vitesses"><div><b id="km-done">—</b><span>km parcourus</span></div><div><b id="km-left">—</b><span>km restants</span></div><div><b id="speed-average">—</b><span>km/h moyens</span></div><div><b id="speed-max">—</b><span>km/h maximum</span></div></section>
+                <div class="drive-line"><span id="drive-time">En route depuis —</span><span aria-hidden="true">·</span><button type="button" id="details-btn" class="details-button" aria-haspopup="dialog">Détails ↗</button></div>
                 <div class="location-status" id="location-status" role="status"></div>
             </aside>
             <section class="carousel-stage" aria-label="Repères du trajet">

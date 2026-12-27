@@ -68,6 +68,14 @@ export function formatStructureDistance(km) {
     return km < 1 ? `${Math.round(km * 1000)} m` : `${kmText(km)} km`;
 }
 
+/** Temps écoulé depuis la première position reçue : une durée, jamais une heure d'arrivée. */
+export function formatDriveTime(ms) {
+    if (!Number.isFinite(ms) || ms < 0) return '—';
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 60) return `${minutes} min`;
+    return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
 /** Barre de progression le long d'un ouvrage (0 → 1), bornée. */
 export function structureProgressPercent(progress) {
     if (!Number.isFinite(progress)) return 0;
@@ -157,7 +165,7 @@ export function renderCarHome({ routeKey, preview, action, sessionActive }) {
 
 const profileView = createSpeedProfileView({
     maxKmh: CAR_TRACKING_CONFIG.gaugeMaxSpeedKmh, maxColumns: PROFILE_MAX_COLUMNS, recentWindowMs: PROFILE_RECENT_WINDOW_MS,
-    accent: '#1f3a6e', darkCursor: '#9db7ee'
+    accent: '#1f3a6e'
 });
 let carousel = null;
 // Créé à la première utilisation : le module peut être chargé avant le DOM.
@@ -208,16 +216,13 @@ export function setProfileRange(range) {
     });
     if (next === profileRange) return;
     profileRange = next;
-    el('profile-readout').hidden = true;
     setText('details-readout', PROFILE_HELP);
-    if (!currentModel) return;
-    drawProfile(el('speed-profile'), true);
-    if (el('trip-details').open) drawProfile(el('details-profile'));
+    if (currentModel && el('trip-details').open) drawProfile(el('details-profile'));
 }
 
-function drawProfile(canvas, dark = false) {
+function drawProfile(canvas) {
     const profile = currentModel.profile;
-    const drawn = profileView.draw(canvas, profile, { dark, range: profileRange });
+    const drawn = profileView.draw(canvas, profile, { range: profileRange });
     if (!drawn) return;
     canvas.setAttribute('aria-label', drawn.recent
         ? `Vitesse des ${PROFILE_RECENT_WINDOW_MS / 60_000} dernières minutes, axe en temps. ${drawn.points} mesures.`
@@ -225,7 +230,7 @@ function drawProfile(canvas, dark = false) {
 }
 
 export function inspectSpeedProfile(canvas, event) {
-    profileView.inspect(canvas, event, el(canvas.id === 'details-profile' ? 'details-readout' : 'profile-readout'));
+    profileView.inspect(canvas, event, el('details-readout'));
 }
 
 function renderGauge(data) {
@@ -282,7 +287,6 @@ function renderCarousel(model, target, relayout) {
     if (routeChanged) {
         renderedRouteKey = model.routeKey;
         renderedLogKey = '';
-        el('profile-readout').hidden = true;
         // Sous-ligne : longueur de l'ouvrage uniquement. Le kilométrage
         // officiel est hétérogène selon les concessions et ferait doublon avec
         // la distance calculée le long du trajet. La jauge n'existe que pour
@@ -332,6 +336,7 @@ function renderCarousel(model, target, relayout) {
  * @param {object|null} model.data - dernier état de suivi (mesuré ou estimé)
  * @param {{signal:string, text:string}} model.status - état du signal GPS
  * @param {object} model.stats - createTripStats (car-session.js)
+ * @param {number|null} model.driveMs - temps écoulé depuis la première position
  * @param {object} model.profile - profil de vitesse (mesures uniquement)
  * @param {{lat:number, lon:number}|null} model.lastFix - dernière position mesurée
  */
@@ -360,11 +365,7 @@ export function renderCarTracking(model, { relayout = false } = {}) {
             : data?.arrived ? 'Vous êtes arrivé.' : '';
     }
 
-    setText('km-done', data ? kmText(data.doneKm) : '—');
-    setText('km-left', data ? kmText(data.remainingKm) : '—');
-    const avg = averageSpeedKmh(model.stats);
-    setText('speed-average', avg > 0 ? Math.round(avg) : '—');
-    setText('speed-max', model.stats.maxKmh > 0 ? Math.round(model.stats.maxKmh) : '—');
+    setText('drive-time', `En route depuis ${formatDriveTime(model.driveMs)}`);
 
     setText('location-status', model.status.text);
     el('location-status').dataset.signal = model.status.signal;
@@ -374,7 +375,6 @@ export function renderCarTracking(model, { relayout = false } = {}) {
         : `${kmText(data.doneKm)} / ${kmText(model.totalKm)} km · ${percent} %${estimated ? ' · position estimée' : ''}`);
 
     renderCarousel(model, target, relayout);
-    drawProfile(el('speed-profile'), true);
     if (el('trip-details').open) renderCarDetails();
 }
 

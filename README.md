@@ -95,9 +95,9 @@ profil de vitesse, et garde son identité bleu nuit et ses données propres
 - **Cockpit** (portrait et paysage) : compteur de vitesse calibré pour la
   route (150 km/h), **secteur géographique courant** avec transition au
   changement, pourcentage et distance restante, prochain repère et sa
-  distance, état du signal GPS, distances parcourue et restante, vitesses
-  moyenne et maximale, profil de vitesse (trajet entier ou 15 dernières
-  minutes) et détail des repères.
+  distance, état du signal GPS et temps écoulé depuis la première position.
+  Les détails regroupent les distances, les vitesses moyenne et maximale, le
+  profil de vitesse (trajet entier ou 15 dernières minutes) et les repères.
 - **Carrousel routier** : progression continue entre les repères, tête de
   lecture interpolée, défilement libre au toucher, à la souris et au clavier
   (le suivi automatique se suspend, un bouton recentre). Points de passage

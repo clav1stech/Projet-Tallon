@@ -82,6 +82,7 @@ const CAR = {
     watchId: null,
     freshnessInterval: null,
     trackingStartedAt: 0,
+    firstFixAt: 0,
     lastFixAt: 0,
     lastKnownSpeedKmh: 0,
     lastLostSampleAt: 0,
@@ -131,6 +132,7 @@ function buildTrackingModel() {
         status: CAR.status,
         stats: CAR.stats,
         lastFix: CAR.lastFix,
+        driveMs: CAR.firstFixAt ? Date.now() - CAR.firstFixAt : null,
         profile: {
             samples: CAR.speedHistory,
             planned: [],
@@ -307,6 +309,7 @@ const isDraftReady = () => routePreview(SESSION.draftConfig.routeKey).status ===
 /** Acquisition : remise à zéro au lancement et à la clôture d'une session. */
 function resetAcquisition(nowTs = Date.now()) {
     CAR.trackingStartedAt = nowTs;
+    CAR.firstFixAt = 0;
     CAR.lastFixAt = 0;
     CAR.lastKnownSpeedKmh = 0;
     CAR.lastFix = null;
@@ -367,6 +370,7 @@ function onPosition(position) {
     const { lat, lon, accuracyMeters, speedKmh, speedReliable, reseeded } = result;
 
     const fixTimestamp = Date.now();
+    CAR.firstFixAt ||= fixTimestamp;
     CAR.lastFixAt = fixTimestamp;
     CAR.gpsLost = false;
     CAR.inTunnel = false;
@@ -611,9 +615,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCarDetails();
     });
     bindDialogCloseButtons();
-    [el('speed-profile'), el('details-profile')].forEach(canvas => {
-        ['pointermove', 'pointerdown', 'keydown'].forEach(type => canvas.addEventListener(type, event => inspectSpeedProfile(canvas, event)));
-    });
+    const profileCanvas = el('details-profile');
+    ['pointermove', 'pointerdown', 'keydown'].forEach(type => profileCanvas.addEventListener(type, event => inspectSpeedProfile(profileCanvas, event)));
     document.querySelectorAll('[data-profile-range]').forEach(button => {
         button.addEventListener('click', () => setProfileRange(button.dataset.profileRange));
     });
@@ -634,7 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.visualViewport?.addEventListener('resize', onResize);
     if (typeof ResizeObserver !== 'undefined') {
         const observer = new ResizeObserver(onResize);
-        [carousel, el('speed-profile'), el('details-profile')].forEach(node => observer.observe(node));
+        [carousel, el('details-profile')].forEach(node => observer.observe(node));
     }
 
     syncView();

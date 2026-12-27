@@ -1,5 +1,14 @@
 # Changelog
 
+## Non publié
+
+### Suivi voiture : cockpit allégé
+
+- Le profil de vitesse et les compteurs quittent le cockpit, qui affiche le temps
+  de route depuis la première position reçue. Le carrousel gagne de la hauteur
+  en portrait ; compteur de vitesse et secteur grandissent en paysage.
+- Le profil et les vitesses moyenne et maximale restent dans les détails.
+
 ## v3.2.2 - 2026-12-25
 
 ### Suivi train : traversée des tunnels

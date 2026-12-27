@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { tunnelImageHtml } from '../js/app-shell.js';
 import {
     carPointClass,
+    formatDriveTime,
     speedDisplayKey,
     formatRemainingDistance,
     formatStructureDistance,
@@ -24,6 +25,19 @@ describe('formatRemainingDistance', () => {
         expect(tunnelImageHtml('hud-tunnel-image')).toBe(
             '<img src="assets/tunnel.png" class="tunnel-image hud-tunnel-image" alt="Tunnel">'
         );
+    });
+});
+
+describe('formatDriveTime', () => {
+    it('affiche une durée en minutes puis en heures', () => {
+        expect(formatDriveTime(59_000)).toBe('0 min');
+        expect(formatDriveTime(12 * 60_000)).toBe('12 min');
+        expect(formatDriveTime(112 * 60_000)).toBe('1 h 52');
+        expect(formatDriveTime(65 * 60_000)).toBe('1 h 05');
+    });
+
+    it('n’affiche rien avant la première position', () => {
+        expect(formatDriveTime(null)).toBe('—');
     });
 });
 

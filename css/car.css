@@ -173,15 +173,75 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     opacity:.8;
 }
 
-/* Compteurs toujours présents en portrait : l'iPhone a la hauteur pour. */
-@media (orientation:portrait) {
-    .trip-stats {
-        display:grid;
-        margin-bottom:8px;
-    }
+/* Sous le cockpit, ni profil ni compteurs : le temps de route, l'accès aux
+   détails et l'état du signal. La place revient au carrousel et au compteur. */
+.drive-line {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+    font-size:13px;
+    color:#d1d8e8;
+    font-variant-numeric:tabular-nums;
+}
 
-    .trip-stats b {
-        font-size:20px;
+@media (orientation:portrait) and (min-width:700px) {
+    .car-app .trip-context {
+        align-items:center;
+    }
+}
+
+@media (orientation:landscape) {
+    .car-app .cockpit {
+        grid-template-rows:minmax(min-content,1fr) auto;
+    }
+    .drive-line {
+        justify-content:center;
+    }
+    .car-app .location-status {
+        text-align:center;
+    }
+    .car-app .gauge {
+        width:clamp(114px,38vh,230px);
+        height:clamp(95px,31.5vh,191px);
+    }
+    .car-app .gauge b {
+        font-size:clamp(42px,14vh,84px);
+    }
+}
+
+@media (orientation:landscape) and (max-height:360px) {
+    .car-app .gauge {
+        width:104px;
+        height:86px;
+    }
+    .car-app .gauge b {
+        font-size:38px;
+    }
+    .drive-line {
+        gap:2px;
+        font-size:12px;
+    }
+}
+
+/* Grand écran : compteur et secteur s'empilent et occupent la hauteur. */
+@media (orientation:landscape) and (min-width:1000px) and (min-height:560px) {
+    .car-app .instruments {
+        grid-template:"speed" auto "arrival" auto/minmax(0,1fr);
+        justify-items:center;
+        align-content:center;
+        text-align:center;
+        row-gap:28px;
+    }
+    .car-app .gauge {
+        width:clamp(240px,40vh,360px);
+        height:clamp(199px,33vh,298px);
+    }
+    .car-app .gauge b {
+        font-size:clamp(88px,15vh,132px);
+    }
+    .car-app .sector .arrival-row {
+        justify-content:center;
     }
 }
 

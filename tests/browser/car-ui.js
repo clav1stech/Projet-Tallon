@@ -90,13 +90,13 @@ async function run() {
         for (const [w, h] of sizes) {
             await resize(w, h);
             assert(doc.documentElement.scrollWidth <= w + 1, `Cockpit sans débordement ${w}×${h}`);
-            for (const id of ['settings-btn', 'train-carousel', 'speed-gauge', 'sector-name', 'next-line', 'speed-profile', 'location-status']) assert(visible($(id)), `${id} visible ${w}×${h}`);
+            for (const id of ['settings-btn', 'train-carousel', 'speed-gauge', 'sector-name', 'next-line', 'drive-time', 'details-btn', 'location-status']) assert(visible($(id)), `${id} visible ${w}×${h}`);
             assert($('train-points').children[0] === node, `Carrousel conservé après rotation ${w}×${h}`);
             const next = doc.querySelector('.train-point.next').getBoundingClientRect(), box = $('train-carousel').getBoundingClientRect();
             assert(next.top + next.height / 2 > box.top && next.top + next.height / 2 < box.bottom, `Prochain repère centré ${w}×${h}`);
         }
         await resize(393, 852);
-        assert(visible($('km-done')) && visible($('speed-max')), 'Portrait : compteurs de distance et de vitesse visibles');
+        assert(!doc.querySelector('#tracking-view canvas') && $('drive-time').textContent === 'En route depuis 0 min', 'Cockpit sans profil de vitesse, temps de route affiché');
 
         // --- Carrousel : consultation libre ---
         $('train-carousel').dispatchEvent(new win.Event('wheel'));
@@ -124,10 +124,11 @@ async function run() {
         silence(config.gpsLostAfterMs + 500);
         assert($('speed-value').querySelector('img') && $('speed-unit').textContent.includes('ESTIMÉ'), 'Tunnel : image dédiée, vitesse non présentée comme mesurée');
         assert($('tracking-view').hasAttribute('data-estimated') && $('location-status').textContent.includes('estimée') && $('progress-label').textContent.includes('estimée'), 'Tunnel : position explicitement estimée');
-        const image = $('speed-value').querySelector('img'); const before = parseFloat($('km-done').textContent.replace(',', '.'));
+        const doneKm = () => parseFloat($('progress-label').textContent.replace(',', '.'));
+        const image = $('speed-value').querySelector('img'); const before = doneKm();
         silence(20_000);
         assert($('speed-value').querySelector('img') === image, 'Tunnel : image stable entre deux rendus');
-        assert(parseFloat($('km-done').textContent.replace(',', '.')) > before, 'Tunnel : progression extrapolée à la vitesse d’entrée');
+        assert(doneKm() > before, 'Tunnel : progression extrapolée à la vitesse d’entrée');
         assert(doc.querySelector('.train-point.next.on-structure') && parseFloat(doc.querySelector('.train-point.next .point-gauge span').style.width) > 0 && doc.querySelector('.train-point.next .point-detail').textContent.startsWith('Fin dans'), 'Ouvrage : jauge de franchissement et distance jusqu’à sa fin');
         fix(tunnel.endKm + 0.05, 115_000);
         assert(!$('tracking-view').hasAttribute('data-estimated') && $('speed-value').textContent === '90' && $('location-status').dataset.signal === 'ok', 'Sortie de tunnel : reprise sur le GPS mesuré');
@@ -135,13 +136,13 @@ async function run() {
 
         // --- Perte de signal hors tunnel ---
         fix(tunnel.endKm + 0.075);
-        const frozen = $('km-done').textContent;
+        const frozen = doneKm();
         silence(config.gpsLostAfterMs + 500); silence(5000);
         // Hors tunnel déclaré ou viaduc jointif : la progression est suspendue.
         assert($('location-status').dataset.signal !== 'ok' && $('speed-value').textContent !== '90', 'Signal perdu : vitesse retirée, état signalé');
         assert($('tracking-view').hasAttribute('data-estimated'), 'Signal perdu : position marquée non mesurée');
         fix(tunnel.endKm + 0.3, 8000);
-        assert($('location-status').dataset.signal === 'ok' && $('km-done').textContent !== frozen, 'Retour du signal : progression mesurée');
+        assert($('location-status').dataset.signal === 'ok' && doneKm() !== frozen, 'Retour du signal : progression mesurée');
 
         // --- Détails ---
         $('details-btn').click();
@@ -160,7 +161,7 @@ async function run() {
         const sameSpotKm = routeLengthKm() - (tunnel.endKm + 0.3);
         $('settings-btn').click(); $('reverse-btn').click(); $('start-btn').click();
         assert(!$('tracking-view').hidden && $('tracking-route').textContent === 'Combloux → Mâcon', 'Application : nouveau sens suivi');
-        assert($('progress-label').textContent === 'Position en attente' && $('speed-max').textContent === '—', 'Changement d’itinéraire : progression et statistiques remises à zéro');
+        assert($('progress-label').textContent === 'Position en attente', 'Changement d’itinéraire : progression et statistiques remises à zéro');
         assert(win.__watches === 1 && win.__clears === 0, 'Changement d’itinéraire : acquisition GPS conservée');
         fix(sameSpotKm, 2000);
         assert($('sector-name').textContent === 'Titans' && $('next-line').textContent.includes(' · ') && $('location-status').dataset.signal === 'ok', 'Sens retour : accrochage et repères du nouveau trajet');
