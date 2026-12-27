@@ -1,6 +1,6 @@
 # Changelog
 
-## Non publié
+## v3.2.3 - 2026-12-27
 
 ### Suivi train : profil réservé aux grands écrans
 
