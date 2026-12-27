@@ -93,7 +93,9 @@ async function run() {
         for(const [w,h] of sizes){
             await resize(w,h);
             assert(doc.documentElement.scrollWidth<=w+1,`Cockpit sans débordement ${w}×${h}`);
-            for(const id of ['settings-btn','train-carousel','speed-gauge','arrival-time','speed-profile']) assert(visible($(id)),`${id} visible ${w}×${h}`);
+            for(const id of ['settings-btn','train-carousel','speed-gauge','arrival-time','details-btn']) assert(visible($(id)),`${id} visible ${w}×${h}`);
+            const large=(h>=w&&w>=700)||(w>=1000&&h>=560);
+            assert(large?visible($('speed-profile')):!$('speed-profile').getBoundingClientRect().height,`Profil ${large?'affiché':'masqué'} ${w}×${h}`);
             assert($('train-points').children[0]===node,`Carousel conservé après rotation ${w}×${h}`);
             const next=doc.querySelector('.train-point.next');const a=next.getBoundingClientRect(),b=$('train-carousel').getBoundingClientRect();
             assert(a.top+a.height/2>b.top&&a.top+a.height/2<b.bottom,`Prochain point centré ${w}×${h}`);

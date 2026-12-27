@@ -2,6 +2,12 @@
 
 ## Non publié
 
+### Suivi train : profil réservé aux grands écrans
+
+- Sur téléphone, le profil de vitesse quitte le cockpit et reste accessible par
+  « Détails » ; le carrousel gagne de la place. Tablette et ordinateur le
+  conservent.
+
 ### Cockpit : défilement sans saut
 
 - Au passage d'un repère, le carrousel (train et voiture) ne saute plus avant de
