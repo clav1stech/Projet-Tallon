@@ -130,18 +130,24 @@ async function run() {
         assert($('speed-value').querySelector('img') === image, 'Tunnel : image stable entre deux rendus');
         assert(doneKm() > before, 'Tunnel : progression extrapolée à la vitesse d’entrée');
         assert(doc.querySelector('.train-point.next.on-structure') && parseFloat(doc.querySelector('.train-point.next .point-gauge span').style.width) > 0 && doc.querySelector('.train-point.next .point-detail').textContent.startsWith('Fin dans'), 'Ouvrage : jauge de franchissement et distance jusqu’à sa fin');
-        fix(tunnel.endKm + 0.05, 115_000);
+        silence(130_000); fix(tunnel.endKm + 0.05);
         assert(!$('tracking-view').hasAttribute('data-estimated') && $('speed-value').textContent === '90' && $('location-status').dataset.signal === 'ok', 'Sortie de tunnel : reprise sur le GPS mesuré');
         assert($('sector-name').textContent === 'Titans' && $('sector-name').classList.contains('swap'), 'Changement de secteur avec transition');
+        const ahead = doneKm();
+        assert($('tracking-view').hasAttribute('data-held') && $('progress-label').textContent.includes('estimée') && ahead > tunnel.endKm + 0.1, 'Voiture plus lente que l’estimation : position affichée en attente, dite estimée');
+        fix(tunnel.endKm + 0.1, 2000);
+        assert(doneKm() === ahead && $('speed-value').textContent === '90', 'Attente : ni recul ni avance, vitesse mesurée affichée');
+        fix(tunnel.endKm + 0.4, 12_000);
+        assert(!$('tracking-view').hasAttribute('data-held') && !$('progress-label').textContent.includes('estimée') && doneKm() > ahead, 'Rattrapage : reprise du suivi mesuré');
 
         // --- Perte de signal hors tunnel ---
-        fix(tunnel.endKm + 0.075);
+        fix(tunnel.endKm + 0.425);
         const frozen = doneKm();
         silence(config.gpsLostAfterMs + 500); silence(5000);
         // Hors tunnel déclaré ou viaduc jointif : la progression est suspendue.
         assert($('location-status').dataset.signal !== 'ok' && $('speed-value').textContent !== '90', 'Signal perdu : vitesse retirée, état signalé');
         assert($('tracking-view').hasAttribute('data-estimated'), 'Signal perdu : position marquée non mesurée');
-        fix(tunnel.endKm + 0.3, 8000);
+        fix(tunnel.endKm + 0.65, 8000);
         assert($('location-status').dataset.signal === 'ok' && doneKm() !== frozen, 'Retour du signal : progression mesurée');
 
         // --- Détails ---
@@ -158,13 +164,32 @@ async function run() {
         // --- Changement effectif d'itinéraire ---
         // La voiture ne bouge pas quand l'itinéraire change : le fix suivant
         // est pris au même endroit, vu depuis le trajet retour.
-        const sameSpotKm = routeLengthKm() - (tunnel.endKm + 0.3);
+        const sameSpotKm = routeLengthKm() - (tunnel.endKm + 0.65);
         $('settings-btn').click(); $('reverse-btn').click(); $('start-btn').click();
         assert(!$('tracking-view').hidden && $('tracking-route').textContent === 'Combloux → Mâcon', 'Application : nouveau sens suivi');
         assert($('progress-label').textContent === 'Position en attente', 'Changement d’itinéraire : progression et statistiques remises à zéro');
         assert(win.__watches === 1 && win.__clears === 0, 'Changement d’itinéraire : acquisition GPS conservée');
         fix(sameSpotKm, 2000);
         assert($('sector-name').textContent === 'Titans' && $('next-line').textContent.includes(' · ') && $('location-status').dataset.signal === 'ok', 'Sens retour : accrochage et repères du nouveau trajet');
+
+        // --- Passage d'un repère : aucun saut à l'écran ---
+        let km = sameSpotKm;
+        const next = () => doc.querySelector('.train-point.next');
+        const passed = next(), box = $('train-carousel');
+        const screenY = node => node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2;
+        const remainingKm = () => parseFloat(passed.querySelector('.point-detail').textContent.replace(',', '.'));
+        while (remainingKm() > 0.2) fix(km += remainingKm() - 0.1, 30_000);
+        await pause(700);
+        const height = box.clientHeight;
+        let y = screenY(passed);
+        while (next() === passed) { y = screenY(passed); fix(km += 0.025); }
+        assert(Math.abs(screenY(passed) - y) <= 2, 'Repère franchi : il reste en place quand le suivant prend la grande taille');
+        await pause(150);
+        y = screenY(passed);
+        fix(km += 0.025, 300);
+        assert(Math.abs(screenY(passed) - y) <= 2, 'Position reçue pendant le défilement : animation non coupée');
+        assert(box.clientHeight === height, 'Portrait : hauteur du carrousel stable au passage d’un repère');
+        await pause(700);
 
         // --- Clôture ---
         $('settings-btn').click(); $('secondary-btn').click();
@@ -185,7 +210,7 @@ async function run() {
         assert(win.__clears === 2 && $('session-status').hidden, 'Changement confirmé : session terminée, localisation arrêtée avant de quitter');
 
         // --- Pages réelles : voiture → train → voiture ---
-        await waitFor(() => frame.contentWindow.location.pathname.endsWith('/index.html') && frame.contentDocument.getElementById('mode-switch')?.href, 'Page train');
+        await waitFor(() => frame.contentWindow.location.pathname.endsWith('/index.html') && frame.contentDocument.getElementById('mode-switch')?.href && frame.contentWindow.localStorage.getItem('tallon.lastMode') === 'train', 'Page train');
         const train = frame.contentDocument, trainWin = frame.contentWindow;
         assert(train.body.classList.contains('train-app') && train.getElementById('home-title').textContent === 'Préparer le trajet', 'Arrivée sur l’accueil du train');
         assert(trainWin.localStorage.getItem('tallon.lastMode') === 'train', 'Dernier mode mémorisé : train');

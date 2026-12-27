@@ -1027,6 +1027,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     overflow:auto;
     overflow-x:hidden;
     overscroll-behavior:contain;
+    /* L'ancrage est tenu par carousel-view.js pendant le suivi. */
+    overflow-anchor:none;
     scrollbar-width:thin;
     scrollbar-color:#c2b5b8 transparent;
     container-type:size;

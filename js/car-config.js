@@ -49,6 +49,15 @@
 // `origin` / `destination` : libellés de départ/arrivée ajoutés comme
 // waypoints synthétiques quand aucun leg 'points' ne fournit déjà l'étape.
 
+// Thème de nuit : entre le crépuscule civil et l'aube civile, à la dernière
+// position mesurée. Avant le premier fix, à une position médiane du trajet.
+export const CAR_NIGHT_CONFIG = Object.freeze({
+    sunElevationDeg: -6,
+    referencePosition: Object.freeze({ lat: 46.1, lon: 5.8 }),
+    checkMs: 60_000,
+    themeColor: '#080d18'
+});
+
 // --- Données partagées aller/retour ---
 
 // Le GPS routier fournit normalement un flux continu et une vitesse native.

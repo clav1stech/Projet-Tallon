@@ -20,7 +20,8 @@
 // à zéro que la progression le long de l'ancien trajet.
 
 import { STATE } from './state.js';
-import { CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
+import { CAR_NIGHT_CONFIG, CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
+import { sunElevationDeg } from './sun.js';
 import { loadDataset, DatasetError } from './csv.js';
 import {
     buildCarRoute,
@@ -42,7 +43,7 @@ import {
 import { geoErrorMessage } from './geo.js';
 import {
     inspectSpeedProfile, pauseCarouselFollow, recenterCarousel, renderCarDetails, renderCarHome,
-    renderCarNavigation, renderCarTracking, setProfileRange, updateCarInfo
+    renderCarNavigation, renderCarTheme, renderCarTracking, setProfileRange, updateCarInfo
 } from './car-ui.js';
 import {
     applyDraft, createCarSessionState, createTripStats, getHomeAction, launchSession, recordMeasuredFix,
@@ -91,6 +92,9 @@ const CAR = {
     tunnelInGrace: false,
     absenceMode: null,
     absenceFrozenDoneKm: null,
+    // Point atteint par une estimation et pas encore par les mesures : l'affichage
+    // y attend la voiture au lieu de reculer.
+    holdKm: null,
     lastRenderData: null,
     lastFixRenderData: null
 };
@@ -108,6 +112,20 @@ const engine = createPositionEngine({
     // depuis la géométrie doit être re-divisée, pas coords.speed.
     speedDivisor: () => window.FAKE_GPS_SPEED_MULTIPLIER || 1
 });
+
+/** Le thème suit le soleil, session ou non. */
+function updateTheme() {
+    const { lat, lon } = CAR.lastFix || CAR_NIGHT_CONFIG.referencePosition;
+    const night = sunElevationDeg(Date.now(), lat, lon) < CAR_NIGHT_CONFIG.sunElevationDeg;
+    if (renderCarTheme(night)) renderTracking();
+}
+
+// setTimeout chaîné : setInterval reste réservé à la boucle d'acquisition, que
+// le harnais navigateur pilote.
+function watchTheme() {
+    updateTheme();
+    setTimeout(watchTheme, CAR_NIGHT_CONFIG.checkMs);
+}
 
 function appendSpeedSample(speedKmh, reliable, timestamp = Date.now(), routeKm = null) {
     CAR.speedHistory.push({ v: speedKmh, reliable, speedReliable: reliable, ts: timestamp, routeKm });
@@ -165,10 +183,6 @@ function buildEstimatedRenderData(base, doneKm, { inTunnel, gpsLost, tunnelName 
     const segmentIndex = progress.segmentIndex;
     const a = route[segmentIndex];
     const b = route[segmentIndex + 1];
-    if (CAR.lastSegmentIndex === null || segmentIndex > CAR.lastSegmentIndex) {
-        CAR.lastSegmentIndex = segmentIndex;
-    }
-
     let pk = null;
     let line = null;
     if (a && b && Number.isFinite(a.pk) && Number.isFinite(b.pk)) {
@@ -244,7 +258,7 @@ function renderGpsLoss(now = Date.now(), force = false) {
     if (base) {
         const staleData = buildEstimatedRenderData(
             base,
-            estimate?.doneKm ?? CAR.absenceFrozenDoneKm ?? base.doneKm,
+            Math.max(estimate?.doneKm ?? CAR.absenceFrozenDoneKm ?? base.doneKm, CAR.holdKm ?? 0),
             {
                 inTunnel: tunnelActive,
                 gpsLost: !tunnelActive,
@@ -332,6 +346,7 @@ function resetRouteTracking() {
     CAR.tunnelInGrace = false;
     CAR.absenceMode = null;
     CAR.absenceFrozenDoneKm = null;
+    CAR.holdKm = null;
     CAR.lastRenderData = null;
     CAR.lastFixRenderData = null;
     setStatus('waiting', 'GPS · En attente de localisation');
@@ -372,6 +387,7 @@ function onPosition(position) {
     const fixTimestamp = Date.now();
     CAR.firstFixAt ||= fixTimestamp;
     CAR.lastFixAt = fixTimestamp;
+    const shownEstimateKm = CAR.inTunnel || CAR.gpsLost ? CAR.lastRenderData?.doneKm : CAR.holdKm;
     CAR.gpsLost = false;
     CAR.inTunnel = false;
     CAR.tunnelInGrace = false;
@@ -379,6 +395,7 @@ function onPosition(position) {
     CAR.absenceFrozenDoneKm = null;
     CAR.lastLostSampleAt = 0;
     CAR.lastFix = { lat, lon };
+    updateTheme();
     if (speedReliable) CAR.lastKnownSpeedKmh = speedKmh;
     const accuracyText = Number.isFinite(accuracyMeters) ? ` · ±${Math.round(accuracyMeters)} m` : '';
 
@@ -478,10 +495,19 @@ function onPosition(position) {
         arrived: CAR.arrived
     };
     CAR.lastFixRenderData = renderData;
+    CAR.holdKm = shownEstimateKm > doneKm ? shownEstimateKm : null;
+    const held = CAR.holdKm !== null;
     setStatus(offRoute ? 'off-route' : 'ok', offRoute
         ? `GPS · Hors itinéraire, dernier tronçon conservé${accuracyText}`
-        : `GPS · Signal actif${accuracyText}`);
-    present(renderData);
+        : held ? 'GPS · Signal actif · position estimée jusqu’au rattrapage'
+            : `GPS · Signal actif${accuracyText}`);
+    // La vitesse reste celle mesurée ; seule la position attend.
+    present(held ? {
+        ...buildEstimatedRenderData(renderData, CAR.holdKm, { inTunnel: false, gpsLost: false, tunnelName: null }),
+        speedKmh,
+        speedReliable,
+        held
+    } : renderData);
 }
 
 function onGeoError(error) {
@@ -590,6 +616,9 @@ function endSession() {
 document.addEventListener('DOMContentLoaded', () => {
     if (leavingForOtherMode) return;
     markDeviceClass();
+    watchTheme();
+    // Les minuteries dorment tant que la page est masquée.
+    document.addEventListener('visibilitychange', updateTheme);
 
     restoreCarSettings(SESSION, CAR_ROUTES, localStorage);
     ensureRoute(SESSION.draftConfig.routeKey);

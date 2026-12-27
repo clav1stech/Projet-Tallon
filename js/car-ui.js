@@ -5,7 +5,7 @@
 // à la route — secteurs, repères typés, ouvrages d'art, position estimée — et
 // l'absence de tout horaire.
 
-import { CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
+import { CAR_NIGHT_CONFIG, CAR_ROUTES, CAR_TRACKING_CONFIG } from './car-config.js';
 import { progressBetweenWaypoints, resolveWaypointTarget } from './car-route.js';
 import { averageSpeedKmh, listRoutePairs, routeEndpoints } from './car-session.js';
 import { el, escapeHtml, kmText, renderGaugeArc, renderHomeActionButtons, renderJourneyProgress, renderSpeedDisplay, replayAnimation, setText, showInfo, tunnelImageHtml } from './app-shell.js';
@@ -105,6 +105,26 @@ export function carPointClass(i, currentIdx, wp, onStructure = false, lastIdx = 
 
 export const updateCarInfo = message => showInfo(message, INFO_DISPLAY_MS);
 
+// ───────────────────────── Thème ─────────────────────────
+
+let isNight = false;
+let dayThemeColor = null;
+
+/** @returns {boolean} vrai si le thème vient de changer */
+export function renderCarTheme(night) {
+    if (night === isNight) return false;
+    isNight = night;
+    const root = document.documentElement;
+    if (night) root.dataset.theme = 'night';
+    else delete root.dataset.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    dayThemeColor ||= meta.content;
+    meta.content = night ? CAR_NIGHT_CONFIG.themeColor : dayThemeColor;
+    // Conteneur iOS : la barre d'état doit rester lisible sur fond sombre.
+    window.webkit?.messageHandlers?.tallonScreen?.postMessage({ darkPage: night });
+    return true;
+}
+
 // ───────────────────────── Accueil ─────────────────────────
 
 const PREVIEW_MESSAGES = {
@@ -165,7 +185,7 @@ export function renderCarHome({ routeKey, preview, action, sessionActive }) {
 
 const profileView = createSpeedProfileView({
     maxKmh: CAR_TRACKING_CONFIG.gaugeMaxSpeedKmh, maxColumns: PROFILE_MAX_COLUMNS, recentWindowMs: PROFILE_RECENT_WINDOW_MS,
-    accent: '#1f3a6e'
+    accent: '#1f3a6e', darkCursor: '#8aa8e0'
 });
 let carousel = null;
 // Créé à la première utilisation : le module peut être chargé avant le DOM.
@@ -222,7 +242,7 @@ export function setProfileRange(range) {
 
 function drawProfile(canvas) {
     const profile = currentModel.profile;
-    const drawn = profileView.draw(canvas, profile, { range: profileRange });
+    const drawn = profileView.draw(canvas, profile, { range: profileRange, dark: isNight });
     if (!drawn) return;
     canvas.setAttribute('aria-label', drawn.recent
         ? `Vitesse des ${PROFILE_RECENT_WINDOW_MS / 60_000} dernières minutes, axe en temps. ${drawn.points} mesures.`
@@ -345,6 +365,8 @@ export function renderCarTracking(model, { relayout = false } = {}) {
     const data = model.data;
     const estimated = !!data && (data.inTunnel || data.gpsLost);
     el('tracking-view').toggleAttribute('data-estimated', estimated);
+    // Position en attente d'être rattrapée : la vitesse, elle, est mesurée.
+    el('tracking-view').toggleAttribute('data-held', !!data?.held);
     setText('tracking-route', CAR_ROUTES[model.routeKey]?.label || 'Votre trajet');
 
     renderGauge(data);
@@ -372,7 +394,7 @@ export function renderCarTracking(model, { relayout = false } = {}) {
 
     renderJourneyProgress(ratio);
     setText('progress-label', !data ? 'Position en attente'
-        : `${kmText(data.doneKm)} / ${kmText(model.totalKm)} km · ${percent} %${estimated ? ' · position estimée' : ''}`);
+        : `${kmText(data.doneKm)} / ${kmText(model.totalKm)} km · ${percent} %${estimated || data.held ? ' · position estimée' : ''}`);
 
     renderCarousel(model, target, relayout);
     if (el('trip-details').open) renderCarDetails();

@@ -173,6 +173,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     opacity:.8;
 }
 
+/* En portrait, la hauteur du bandeau dicte celle du carrousel : le prochain
+   repère et l'état du signal réservent leurs deux lignes pour qu'elle ne change
+   pas d'un repère à l'autre. */
+@media (orientation:portrait) {
+    .next-line {
+        display:-webkit-box;
+        -webkit-box-orient:vertical;
+        -webkit-line-clamp:2;
+        line-clamp:2;
+        overflow:hidden;
+        min-height:2.6em;
+    }
+    .car-app .location-status {
+        min-height:2.6em;
+    }
+}
+
 /* Sous le cockpit, ni profil ni compteurs : le temps de route, l'accès aux
    détails et l'état du signal. La place revient au carrousel et au compteur. */
 .drive-line {
@@ -287,6 +304,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex="0"]:focus-vi
     }
 }
 
+/* Sortie de tunnel : la position estimée attend d'être rattrapée. */
+.cockpit[data-held] .train-cursor {
+    background:var(--paper);
+    border-style:dashed;
+    border-color:var(--amber);
+}
+
+.cockpit[data-held] #progress-label {
+    color:var(--amber);
+}
+
 /* --- Détails --- */
 .details-stats {
     display:grid;
@@ -318,4 +346,88 @@ tr.past td,tr.past th {
 
 tr.current th {
     color:var(--bx);
+}
+
+/* --- Nuit : attribut posé après le crépuscule civil (car-app.js) --- */
+:root[data-theme=night] {
+    color-scheme:dark;
+    --bx:#6f8fcb;
+    --bx-deep:#c3d3f4;
+    --soft:#1f2c49;
+    --ink:#d9dfeb;
+    --muted:#8f99ad;
+    --paper:#111724;
+    --well:#1c2436;
+    --rule:#2a3347;
+    --coal:#080d18;
+    --late:#ee8069;
+    --ok:#62c597;
+    --amber:#e0a94a;
+}
+
+:root[data-theme=night] :is(.card,.details-stats div) {
+    background:#182031;
+    box-shadow:0 0 0 1px #ffffff0f;
+}
+
+:root[data-theme=night] .home-bar {
+    background:#111724f2;
+}
+
+:root[data-theme=night] :is(.segments input:checked+span,.range-toggle button[aria-pressed=true]) {
+    background:#2c3a5c;
+    color:#fff;
+}
+
+:root[data-theme=night] :is(.segments span,.road-sectors li) {
+    color:#b4bccd;
+}
+
+:root[data-theme=night] :is(.point-name,.point-meta,.point-meta>.theory) {
+    color:var(--muted);
+}
+
+:root[data-theme=night] :is(.train-point.stop,.train-point.next) .point-name {
+    color:var(--ink);
+}
+
+:root[data-theme=night] :is(.train-point.stop .point-dot,.service-stop .line-dot:after,.train-cursor) {
+    background:var(--paper);
+}
+
+:root[data-theme=night] .service-stop:is(.origin,.terminus) .line-dot:after {
+    background:var(--bx);
+}
+
+:root[data-theme=night] .road-sectors .line-dot:after {
+    background:var(--paper);
+}
+
+:root[data-theme=night] :is(.journey-progress>div,.point-gauge) {
+    background:var(--rule);
+}
+
+:root[data-theme=night] .train-points:after {
+    background:#34415e;
+}
+
+:root[data-theme=night] .primary {
+    background:#34589c;
+}
+
+:root[data-theme=night] .primary:disabled {
+    background:var(--well);
+    color:var(--muted);
+}
+
+:root[data-theme=night] :is(.info,dialog) {
+    background:var(--well);
+}
+
+:root[data-theme=night] .dialog-heading {
+    background:var(--well);
+}
+
+:root[data-theme=night] .dialog-body .details-stats div {
+    background:var(--paper);
 }

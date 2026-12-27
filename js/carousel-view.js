@@ -18,12 +18,54 @@
 export function createCarouselView({ carousel, points, recenterButton, heroRatio, animationMs }) {
     let following = true;
     let scrollFrame = null;
+    let tween = null;
+    // Repère visé au rendu précédent et sa hauteur dans le contenu : celui que
+    // le lecteur regarde, donc celui qui doit rester immobile à l'écran.
+    let anchor = null;
     let lastPosition = null;
+    let lastWidth = 0;
     let lastGeometry = '';
 
     function cancelScroll() {
         if (scrollFrame) cancelAnimationFrame(scrollFrame);
         scrollFrame = null;
+        tween = null;
+    }
+
+    /**
+     * Défilement vers `top`. Une animation en cours n'est ni coupée ni relancée
+     * tant que sa destination ne change pas ; sinon elle repart de sa position.
+     */
+    function scrollTowards(top) {
+        if (tween && Math.abs(tween.to - top) < 1) return;
+        cancelScroll();
+        tween = { from: carousel.scrollTop, to: top, start: performance.now() };
+        const step = now => {
+            const t = Math.max(0, Math.min(1, (now - tween.start) / animationMs));
+            carousel.scrollTop = tween.from + (tween.to - tween.from) * (1 - (1 - t) ** 3);
+            if (t < 1) scrollFrame = requestAnimationFrame(step);
+            else cancelScroll();
+        };
+        scrollFrame = requestAnimationFrame(step);
+    }
+
+    /**
+     * Les repères changent de taille au passage de l'un à l'autre (nom en grand,
+     * jauge d'ouvrage) : le défilement absorbe le déplacement avant toute
+     * animation. Pendant une consultation libre, l'ancrage natif du navigateur
+     * reprend la main pour ne pas interrompre l'inertie du toucher.
+     */
+    function holdAnchor(y) {
+        if (!following || !anchor?.node.isConnected) return;
+        const shift = y(anchor.node) - anchor.y;
+        if (!shift) return;
+        const before = carousel.scrollTop;
+        carousel.scrollTop = before + shift;
+        if (tween) {
+            const applied = carousel.scrollTop - before;
+            tween.from += applied;
+            tween.to += applied;
+        }
     }
 
     /**
@@ -39,6 +81,11 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
         const first = all[0];
         if (!first) return;
         const y = node => node.offsetTop + node.offsetHeight / 2;
+        // Rotation ou fenêtre redimensionnée : la vue se recale net. Un simple
+        // changement de hauteur laisse l'animation en cours se poursuivre.
+        if (carousel.clientWidth !== lastWidth) cancelScroll();
+        lastWidth = carousel.clientWidth;
+        holdAnchor(y);
         const lineTop = y(first);
         const lineHeight = y(all[all.length - 1]) - lineTop;
         const from = all[position.index];
@@ -61,20 +108,15 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
             void points.offsetWidth;
             points.removeAttribute('data-snap');
         }
-        if (!following) return;
         const target = to || from || first;
-        const top = Math.max(0, y(target) - carousel.clientHeight * heroRatio);
-        cancelScroll();
+        anchor = { node: target, y: y(target) };
+        if (!following) return;
+        const top = Math.max(0, Math.min(carousel.scrollHeight - carousel.clientHeight,
+            y(target) - carousel.clientHeight * heroRatio));
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!animate || reducedMotion) { carousel.scrollTop = top; return; }
-        const start = carousel.scrollTop;
-        const startTime = performance.now();
-        const step = now => {
-            const t = Math.min(1, (now - startTime) / animationMs);
-            carousel.scrollTop = start + (top - start) * (1 - (1 - t) ** 3);
-            scrollFrame = t < 1 ? requestAnimationFrame(step) : null;
-        };
-        scrollFrame = requestAnimationFrame(step);
+        if (!reducedMotion && (animate || tween)) { scrollTowards(top); return; }
+        cancelScroll();
+        carousel.scrollTop = top;
     }
 
     return {
@@ -83,17 +125,22 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
         /** Consultation libre : un tick ordinaire ne reprend jamais la main. */
         pause() {
             following = false;
+            carousel.style.overflowAnchor = 'auto';
             recenterButton.hidden = false;
             cancelScroll();
         },
         recenter() {
             following = true;
+            carousel.style.overflowAnchor = '';
             recenterButton.hidden = true;
             layout(lastPosition, true);
         },
         /** Nouvelle session : suivi automatique rétabli, sans défilement. */
         reset() {
+            cancelScroll();
+            anchor = null;
             following = true;
+            carousel.style.overflowAnchor = '';
             recenterButton.hidden = true;
         }
     };

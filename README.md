@@ -83,6 +83,8 @@ profil de vitesse, et garde son identité bleu nuit et ses données propres
   une confirmation le termine proprement avant de partir ; les réglages des
   deux modes restent mémorisés séparément et aucune session n'est reprise au
   retour. Le conteneur iOS rouvre le dernier mode utilisé.
+- **Thème de nuit** : entre le crépuscule civil et l'aube civile, accueil,
+  cockpit et détails passent en sombre, sans réglage.
 - **Accueil** : trajet choisi, départ, destination, distance totale, sens et
   secteurs géographiques traversés (Mâconnais, Bresse, Bugey, Titans,
   Bellegarde, Genevois, Arve, Mont-Blanc) avec leur longueur. Un bouton
@@ -176,6 +178,7 @@ js/
   session-flow.js        Règles communes du cycle de session (lancer / appliquer / reprendre)
   carousel-view.js       Carrousel commun : ligne, tête de lecture, suivi, recentrage
   wake-lock.js           Écran maintenu allumé pendant une session
+  sun.js                 Hauteur du soleil (thème de nuit du mode voiture)
   speed-profile-view.js  Tracé et inspection du profil de vitesse, communs aux deux modes
   app.js                 Orchestration rail : écouteurs DOM, boucle de tracking,
                           bascule GPS / WiFi SNCF / bridge Scriptable / bridge iOS

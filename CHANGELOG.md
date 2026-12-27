@@ -2,6 +2,23 @@
 
 ## Non publié
 
+### Cockpit : défilement sans saut
+
+- Au passage d'un repère, le carrousel (train et voiture) ne saute plus avant de
+  défiler, et une position reçue ou un texte qui passe à la ligne ne coupe plus
+  l'animation en cours.
+- En portrait, le mode voiture réserve deux lignes au prochain repère et à
+  l'état du signal : la liste ne change plus de hauteur d'un repère à l'autre.
+- En sortie de tunnel, si l'estimation a devancé la voiture, la position reste
+  affichée et dite estimée jusqu'à ce que la voiture la rattrape.
+
+### Suivi voiture : thème de nuit
+
+- La page voiture passe en sombre après le crépuscule civil (soleil à 6° sous
+  l'horizon) et revient au clair à l'aube civile. Le calcul se fait hors ligne,
+  à la dernière position mesurée, ou à une position médiane du trajet avant le
+  premier signal.
+
 ### Suivi voiture : cockpit allégé
 
 - Le profil de vitesse et les compteurs quittent le cockpit, qui affiche le temps
