@@ -178,6 +178,8 @@ js/
   session-flow.js        Règles communes du cycle de session (lancer / appliquer / reprendre)
   carousel-view.js       Carrousel commun : ligne, tête de lecture, suivi, recentrage
   wake-lock.js           Écran maintenu allumé pendant une session
+  background-ticker.js   Cadence du suivi tenue quand la page est masquée
+  tick-worker.js         Horloge en Worker de background-ticker.js
   sun.js                 Hauteur du soleil (thème de nuit du mode voiture)
   speed-profile-view.js  Tracé et inspection du profil de vitesse, communs aux deux modes
   app.js                 Orchestration rail : écouteurs DOM, boucle de tracking,

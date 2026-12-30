@@ -15,6 +15,7 @@ import { enterMode } from './app-mode.js';
 import { bindDialogCloseButtons, initModeSwitch, markDeviceClass } from './app-shell.js';
 import { bindCarouselInteractions } from './carousel-view.js';
 import { createScreenWakeLock } from './wake-lock.js';
+import { startBackgroundTicker } from './background-ticker.js';
 import { loadDataset } from './csv.js';
 import { buildCorridor, locateOnCorridor } from './linearref.js';
 import {
@@ -27,7 +28,7 @@ import {
 
 // Boucle d'acquisition : créée au lancement d'une session, détruite à sa
 // clôture. Ni la navigation ni une reconfiguration n'y touchent.
-let trackingInterval = null;
+let trackingTicker = null;
 const screenWakeLock = createScreenWakeLock();
 let coreDataLoading = true;
 
@@ -116,16 +117,16 @@ function enforceSimulatedSource() {
 }
 
 function startTrackingLoop() {
-    if (trackingInterval) return;
-    trackingInterval = setInterval(processCurrentPosition, TRACKING_TICK_MS);
+    if (trackingTicker) return;
+    trackingTicker = startBackgroundTicker(processCurrentPosition, TRACKING_TICK_MS);
     screenWakeLock.enable();
     processCurrentPosition();
 }
 
 function stopTrackingLoop() {
-    if (!trackingInterval) return;
-    clearInterval(trackingInterval);
-    trackingInterval = null;
+    if (!trackingTicker) return;
+    trackingTicker.stop();
+    trackingTicker = null;
     screenWakeLock.disable();
     acquisitionPending = false;
     pendingRequest = null;

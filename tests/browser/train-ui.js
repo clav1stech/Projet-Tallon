@@ -19,7 +19,7 @@ window.fetch=(input,options)=>{
  return Promise.resolve({ok:true,status:200,text:async()=>JSON.stringify({success:true,latitude:fix.lat,longitude:fix.lon,speed:80})});
 };
 navigator.geolocation.getCurrentPosition=(success,error)=>{window.__requests++;window.__pending={success,error}};
-window.setInterval=callback=>{window.__starts++;window.__tick=callback;return window.__starts};window.clearInterval=()=>window.__stops++;
+window.Worker=undefined;window.setInterval=callback=>{window.__starts++;window.__tick=callback;return window.__starts};window.clearInterval=()=>window.__stops++;
 // Position du train simulé, qui roule à la vitesse annoncée (80 m/s) : servie
 // immobile, elle serait rejetée comme figée.
 window.__at=km=>{const plan=window.__modules.STATE.tripPlan;let i=0;while(i<plan.route.length-2&&plan.cumKm[i+1]<=km)i++;const a=plan.route[i],b=plan.route[i+1],t=(km-plan.cumKm[i])/(plan.cumKm[i+1]-plan.cumKm[i]);return{lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};};

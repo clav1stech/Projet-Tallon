@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.2.4 - 2026-12-30
+
+### Suivi train : cockpit agrandi sur ordinateur
+
+- La vitesse et l'heure d'arrivée dominent le panneau de gauche, élargi. Le
+  profil de vitesse devient un bandeau ; sous 800 px de haut, il n'est plus
+  accessible que par « Détails ».
+- Prochain arrêt, compteurs, état du signal, horaires et retards de la timeline
+  grandissent avec la fenêtre pour occuper la place libre.
+- La timeline est aérée : au plus deux points passés, le prochain, puis quatre à
+  venir. Les autres restent accessibles au défilement.
+- Téléphone, tablette et mode voiture ne changent pas.
+
+### Suivi train : actualisation en arrière-plan
+
+- Avec le WiFi SNCF, le suivi continue quand la page est masquée (autre onglet,
+  autre application en plein écran), et l'affichage s'actualise dès le retour au
+  premier plan. Le navigateur suspend toujours le GPS natif d'une page masquée.
+
 ## v3.2.3 - 2026-12-27
 
 ### Suivi train : profil réservé aux grands écrans

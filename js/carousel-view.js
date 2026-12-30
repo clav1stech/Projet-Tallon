@@ -12,7 +12,8 @@
  * @param {HTMLElement} options.points - liste des repères, porte les variables CSS
  *   `--line-top`, `--line-height`, `--cursor-top`, `--past-ratio` et l'élément `.train-cursor`
  * @param {HTMLElement} options.recenterButton
- * @param {number} options.heroRatio - hauteur relative où se place le repère visé
+ * @param {number} options.heroRatio - hauteur relative où se place le repère visé,
+ *   sauf si la mise en page la fixe par la variable CSS `--hero-ratio`
  * @param {number} options.animationMs
  */
 export function createCarouselView({ carousel, points, recenterButton, heroRatio, animationMs }) {
@@ -111,8 +112,9 @@ export function createCarouselView({ carousel, points, recenterButton, heroRatio
         const target = to || from || first;
         anchor = { node: target, y: y(target) };
         if (!following) return;
+        const ratio = parseFloat(getComputedStyle(carousel).getPropertyValue('--hero-ratio')) || heroRatio;
         const top = Math.max(0, Math.min(carousel.scrollHeight - carousel.clientHeight,
-            y(target) - carousel.clientHeight * heroRatio));
+            y(target) - carousel.clientHeight * ratio));
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!reducedMotion && (animate || tween)) { scrollTowards(top); return; }
         cancelScroll();
