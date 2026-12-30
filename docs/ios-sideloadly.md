@@ -57,7 +57,8 @@ Le workflow `.github/workflows/ios.yml` :
 1. exécute les tests web (`npm test`) : pas d'IPA si le web est cassé ;
 2. copie les fichiers web dans `ios/www` ;
 3. génère le projet avec XcodeGen, compile **sans signature** ;
-4. publie `Tallon.ipa` comme artifact (conservé 30 jours).
+4. publie `Tallon.ipa` comme artifact (conservé 30 jours) ;
+5. compile l'app Mac (§ 7), vérifie qu'elle se lance et la publie de même.
 
 Déclenchement : **manuel uniquement**, pour ne pas consommer de minutes macOS
 à chaque push. Aucun push, pull request, tag, release ni planification ne le
@@ -196,3 +197,23 @@ Dans Xcode :
 Le dossier `ios/Tallon.xcodeproj` et `ios/www` sont générés et gitignorés :
 après une modification du web, relancer `node ios/copy-web.mjs` avant de
 compiler.
+
+## 7. App Mac (sans Sideloadly ni expiration)
+
+Le workflow publie aussi `Tallon-mac-<version>-<n>` : le même projet compilé
+pour macOS (Mac Catalyst, macOS 13 ou plus, Apple Silicon et Intel). L'app est
+signée *ad hoc* : aucun identifiant Apple, aucune expiration à 7 jours, mais
+macOS la bloque au premier lancement faute de notarisation.
+
+1. Extraire `Tallon.app` et la déplacer dans *Applications*.
+2. L'ouvrir une première fois, puis *Réglages Système → Confidentialité et
+   sécurité* → « Ouvrir quand même ». Équivalent en ligne de commande :
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Tallon.app
+   ```
+3. Accepter la localisation et, à bord, l'accès au réseau local.
+
+Un Mac n'a pas de GPS : sa position, déduite des réseaux WiFi environnants, est
+trop imprécise pour le suivi. À bord, utiliser la source « WiFi SNCF ». Après une
+mise à jour, macOS peut redemander les autorisations, la signature ad hoc
+changeant à chaque compilation.

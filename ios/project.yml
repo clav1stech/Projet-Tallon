@@ -28,6 +28,11 @@ targets:
         INFOPLIST_FILE: Tallon/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Variante Mac (Catalyst) : idiome Mac (6), sans la réduction à 77 % de
+        # l'idiome iPad.
+        "TARGETED_DEVICE_FAMILY[sdk=macosx*]": "2,6"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme: {}

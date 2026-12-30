@@ -3,6 +3,7 @@ name: iOS
 # Produit un IPA NON SIGNÉ, à signer et installer avec Sideloadly (identifiant
 # Apple gratuit, voir docs/ios-sideloadly.md). Aucun certificat ni identifiant
 # Apple n'est stocké dans le dépôt ou les secrets GitHub.
+# Produit aussi une app Mac (Mac Catalyst, Apple Silicon et Intel), signée ad hoc.
 #
 # Déclenchement manuel uniquement (Actions → iOS → Run workflow) pour ne pas
 # consommer de minutes macOS à chaque push. La validation automatique reste
@@ -76,3 +77,47 @@ jobs:
           path: ios/build/Tallon.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Compilation Mac (Catalyst)
+        run: |
+          xcodebuild build \
+            -project ios/Tallon.xcodeproj -scheme Tallon -configuration Release \
+            -destination 'generic/platform=macOS,variant=Mac Catalyst' \
+            -derivedDataPath ios/build-mac \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="${{ steps.version.outputs.marketing }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tee ios/build-mac.log
+          ! grep -n "nearly matches" ios/build-mac.log
+
+      # Apple Silicon refuse tout exécutable sans signature : ad hoc, sans certificat.
+      - name: Signature ad hoc et empaquetage Mac
+        run: |
+          app=ios/build-mac/Build/Products/Release-maccatalyst/Tallon.app
+          test -f "$app/Contents/Resources/www/index.html"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/Tallon" -verify_arch arm64 x86_64
+          plutil -p "$app/Contents/Info.plist"
+          ditto -c -k --keepParent "$app" ios/build-mac/Tallon-mac.zip
+
+      - name: Lancement de l'app Mac
+        run: |
+          open ios/build-mac/Build/Products/Release-maccatalyst/Tallon.app
+          sleep 20
+          pgrep -x Tallon
+          screencapture -x ios/build-mac/apercu.png || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tallon-mac-${{ steps.version.outputs.marketing }}-${{ github.run_number }}
+          path: ios/build-mac/Tallon-mac.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Apercu-mac-${{ github.run_number }}
+          path: ios/build-mac/apercu.png
+          if-no-files-found: ignore
+          retention-days: 7

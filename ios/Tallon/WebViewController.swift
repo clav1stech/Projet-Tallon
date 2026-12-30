@@ -59,7 +59,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate {
     // Une page chargée ou rechargée démarre claire et sans session : elle
     // redemandera elle-même le maintien de l'écran et le thème sombre.
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        UIApplication.shared.isIdleTimerDisabled = false
+        ScreenBridge.setKeepAwake(false)
         darkPage = false
     }
 
